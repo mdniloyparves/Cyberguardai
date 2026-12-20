@@ -1,0 +1,6 @@
+{
+  "name": "CyberGuard AI",
+  "description": "Detect Threats. Verify Reality. Protect Digital Identity. Full-stack cybersecurity and deepfake forensic analysis SaaS platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

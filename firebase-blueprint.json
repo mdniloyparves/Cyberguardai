@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated CyberGuard AI user profile and role assignment (PII restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "plan": { "type": "string", "enum": ["free", "pro", "business"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "plan", "createdAt", "updatedAt"]
+    },
+    "ScanRecord": {
+      "title": "ScanRecord",
+      "description": "Unified summary record for any security scan or forensic analysis performed by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanType": { "type": "string", "enum": ["deepfake_image", "deepfake_video", "url_scan", "phishing_scan"] },
+        "targetLabel": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
+        "engineStatus": { "type": "string", "enum": ["completed", "preliminary_only", "detector_unavailable"] },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanType", "targetLabel", "riskLevel", "engineStatus", "summary", "isSample", "createdAt"]
+    },
+    "DeepfakeResult": {
+      "title": "DeepfakeResult",
+      "description": "Image forensic metadata, modular ML detector status, and preliminary Gemini visual observations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "fileSize": { "type": "number" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "mlDetectorConnected": { "type": "boolean" },
+        "mlStatusMessage": { "type": "string", "maxLength": 400 },
+        "preliminaryObservations": { "type": "string", "maxLength": 4000 },
+        "visualIndicators": { "type": "array" },
+        "limitations": { "type": "string", "maxLength": 1200 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanId", "fileName", "mimeType", "fileSize", "sha256", "mlDetectorConnected", "mlStatusMessage", "preliminaryObservations", "visualIndicators", "limitations", "riskLevel", "createdAt"]
+    },
+    "VideoAnalysis": {
+      "title": "VideoAnalysis",
+      "description": "Video upload metadata and modular Python/OpenCV/FFmpeg/PyTorch detector status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "enum": ["video/mp4", "video/webm", "video/quicktime"] },
+        "fileSize": { "type": "number" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "durationSeconds": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "mlDetectorConnected": { "type": "boolean" },
+        "mlStatusMessage": { "type": "string", "maxLength": 400 },
+        "unavailableCapabilities": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanId", "fileName", "mimeType", "fileSize", "sha256", "mlDetectorConnected", "mlStatusMessage", "unavailableCapabilities", "createdAt"]
+    },
+    "UrlScan": {
+      "title": "UrlScan",
+      "description": "Static URL syntax and lexical phishing analysis with external threat intelligence adapter status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedUrl": { "type": "string", "minLength": 4, "maxLength": 2048 },
+        "hostname": { "type": "string", "maxLength": 255 },
+        "protocol": { "type": "string", "maxLength": 20 },
+        "syntaxValid": { "type": "boolean" },
+        "threatProviderConnected": { "type": "boolean" },
+        "threatProviderStatus": { "type": "string", "maxLength": 300 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
+        "indicators": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanId", "submittedUrl", "hostname", "protocol", "syntaxValid", "threatProviderConnected", "threatProviderStatus", "riskLevel", "indicators", "recommendations", "createdAt"]
+    },
+    "PhishingScan": {
+      "title": "PhishingScan",
+      "description": "AI-assisted email, SMS, and direct message social engineering triage result.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["email", "sms", "message"] },
+        "excerpt": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "suspiciousLinks": { "type": "array" },
+        "socialEngineeringIndicators": { "type": "array" },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
+        "assessmentSummary": { "type": "string", "maxLength": 3000 },
+        "recommendations": { "type": "array" },
+        "sourceLabel": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanId", "channel", "excerpt", "suspiciousLinks", "socialEngineeringIndicators", "riskLevel", "assessmentSummary", "recommendations", "sourceLabel", "createdAt"]
+    },
+    "ThreatIndicator": {
+      "title": "ThreatIndicator",
+      "description": "Indicator of Compromise (IOC) entry tracked by a user or labeled as sample reference data.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "indicatorType": { "type": "string", "enum": ["domain", "ip", "url", "hash", "email"] },
+        "value": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "category": { "type": "string", "enum": ["phishing", "malware", "c2", "impersonation", "synthetic_media", "other"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "sourceType": { "type": "string", "enum": ["sample", "user_submitted", "live_provider"] },
+        "notes": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "indicatorType", "value", "category", "severity", "sourceType", "notes", "createdAt", "updatedAt"]
+    },
+    "SecurityReport": {
+      "title": "SecurityReport",
+      "description": "Structured, exportable forensic or threat analysis report owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": { "type": "string", "enum": ["deepfake_image", "deepfake_video", "url_scan", "phishing_scan"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
+        "executiveSummary": { "type": "string", "maxLength": 2000 },
+        "findings": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "limitations": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanId", "reportType", "title", "riskLevel", "executiveSummary", "findings", "recommendations", "limitations", "createdAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "User subscription plan and monthly usage quota state (plan changes restricted to admin/payment webhook).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "enum": ["free", "pro", "business"] },
+        "status": { "type": "string", "enum": ["active", "pending_provider", "canceled"] },
+        "monthlyScanLimit": { "type": "number" },
+        "scansUsedThisPeriod": { "type": "number" },
+        "paymentProviderConnected": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "planId", "status", "monthlyScanLimit", "scansUsedThisPeriod", "paymentProviderConnected", "updatedAt"]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Append-only metered usage event linked to a user scan or assistant query.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "scanType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "scanType", "resourceId", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security audit log entry recording account, scan, and admin events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "eventType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetResource": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "eventType", "targetResource", "details", "createdAt"]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Public contact form submission readable only by administrators.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "company": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "company", "message", "createdAt"]
+    },
+    "ProviderSetting": {
+      "title": "ProviderSetting",
+      "description": "Non-secret integration toggle metadata controlled exclusively by administrators.",
+      "type": "object",
+      "properties": {
+        "providerKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enabled": { "type": "boolean" },
+        "endpointConfigured": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerKey", "displayName", "enabled", "endpointConfigured", "notes", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "User profiles with PII isolated to owner and admin." },
+    "/scans/{scanId}": { "schema": "ScanRecord", "description": "Unified per-user scan summaries for dashboard overview." },
+    "/deepfake_results/{resultId}": { "schema": "DeepfakeResult", "description": "Image forensic metadata and preliminary observations." },
+    "/video_analyses/{analysisId}": { "schema": "VideoAnalysis", "description": "Video metadata and external detector integration status." },
+    "/url_scans/{scanId}": { "schema": "UrlScan", "description": "Static URL syntax and heuristic triage records." },
+    "/phishing_scans/{scanId}": { "schema": "PhishingScan", "description": "AI-assisted email, SMS, and message phishing analyses." },
+    "/threat_indicators/{indicatorId}": { "schema": "ThreatIndicator", "description": "IOC management entries per user or labeled sample entries." },
+    "/reports/{reportId}": { "schema": "SecurityReport", "description": "Structured exportable security reports." },
+    "/subscriptions/{userId}": { "schema": "SubscriptionRecord", "description": "Subscription tier and monthly scan usage limits." },
+    "/usage_logs/{logId}": { "schema": "UsageLog", "description": "Append-only scan and assistant usage events." },
+    "/audit_logs/{logId}": { "schema": "AuditLog", "description": "Immutable security and administrative audit logs." },
+    "/contact_inquiries/{inquiryId}": { "schema": "ContactInquiry", "description": "Public contact submissions readable by admin only." },
+    "/provider_settings/{providerId}": { "schema": "ProviderSetting", "description": "Admin-managed threat intel and detector integration metadata." }
+  }
+}

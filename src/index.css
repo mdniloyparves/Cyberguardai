@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #050a14;
+  --color-navy-900: #0a1222;
+  --color-navy-850: #0f1a2e;
+  --color-navy-800: #152238;
+  --color-navy-700: #1e304d;
+  --color-navy-600: #2a4066;
+
+  --color-electric-500: #2563eb;
+  --color-electric-400: #3b82f6;
+  --color-electric-300: #60a5fa;
+  --color-electric-600: #1d4ed8;
+}
+
+@layer base {
+  html {
+    background-color: #050a14;
+    color: #e6edf7;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: #050a14;
+    color: #e6edf7;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Subtle custom scrollbars for dark navy enterprise console */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a1222;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e304d;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2a4066;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ---------- Motion Graphics (Compositor-Only: transform & opacity) ---------- */
+@keyframes cg-scan-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+@keyframes cg-grid-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(48px, 48px, 0);
+  }
+}
+
+@keyframes cg-reticle-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cg-reticle-spin-reverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes cg-bracket-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.015);
+  }
+}
+
+.cg-scan-beam {
+  animation: cg-scan-sweep 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.cg-scan-beam-fast {
+  animation: cg-scan-sweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.cg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: cg-grid-drift 18s linear infinite;
+  will-change: transform;
+}
+
+.cg-reticle-slow {
+  animation: cg-reticle-spin 32s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.cg-reticle-reverse {
+  animation: cg-reticle-spin-reverse 22s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.cg-bracket-pulse {
+  animation: cg-bracket-breathe 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-scan-beam,
+  .cg-scan-beam-fast,
+  .cg-grid-pattern,
+  .cg-reticle-slow,
+  .cg-reticle-reverse,
+  .cg-bracket-pulse {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto !important;
+  }
+}
+

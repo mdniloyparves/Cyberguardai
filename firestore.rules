@@ -1,0 +1,443 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Security Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'niloyparves69@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidRiskLevel(val) {
+      return val is string && val in ['low', 'medium', 'high', 'critical', 'inconclusive'];
+    }
+
+    function isValidScanType(val) {
+      return val is string && val in ['deepfake_image', 'deepfake_video', 'url_scan', 'phishing_scan'];
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidMapOrStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map || val[0] is string);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'plan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'organization', 'jobTitle', 'role', 'plan', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 160))
+        && (!('jobTitle' in data) || (data.jobTitle is string && data.jobTitle.size() <= 120))
+        && data.role is string && data.role in ['user', 'admin']
+        && data.plan is string && data.plan in ['free', 'pro', 'business']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScan(data) {
+      return data.keys().hasAll(['ownerId', 'scanType', 'targetLabel', 'riskLevel', 'engineStatus', 'summary', 'isSample', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanType', 'targetLabel', 'riskLevel', 'engineStatus', 'summary', 'isSample', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidScanType(data.scanType)
+        && data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 240
+        && isValidRiskLevel(data.riskLevel)
+        && data.engineStatus is string && data.engineStatus in ['completed', 'preliminary_only', 'detector_unavailable']
+        && data.summary is string && data.summary.size() <= 1200
+        && data.isSample is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDeepfakeResult(data) {
+      return data.keys().hasAll(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'mlDetectorConnected', 'mlStatusMessage', 'preliminaryObservations', 'visualIndicators', 'limitations', 'riskLevel', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'mlDetectorConnected', 'mlStatusMessage', 'preliminaryObservations', 'visualIndicators', 'limitations', 'riskLevel', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.scanId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 104857600
+        && isValidSha256(data.sha256)
+        && data.mlDetectorConnected is bool
+        && data.mlStatusMessage is string && data.mlStatusMessage.size() <= 400
+        && data.preliminaryObservations is string && data.preliminaryObservations.size() <= 4000
+        && isValidMapOrStringList(data.visualIndicators, 25)
+        && data.limitations is string && data.limitations.size() <= 1200
+        && isValidRiskLevel(data.riskLevel)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVideoAnalysis(data) {
+      return data.keys().hasAll(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'mlDetectorConnected', 'mlStatusMessage', 'unavailableCapabilities', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'durationSeconds', 'width', 'height', 'mlDetectorConnected', 'mlStatusMessage', 'unavailableCapabilities', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.scanId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType in ['video/mp4', 'video/webm', 'video/quicktime']
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 524288000
+        && isValidSha256(data.sha256)
+        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400))
+        && (!('width' in data) || (data.width is number && data.width >= 0 && data.width <= 16384))
+        && (!('height' in data) || (data.height is number && data.height >= 0 && data.height <= 16384))
+        && data.mlDetectorConnected is bool
+        && data.mlStatusMessage is string && data.mlStatusMessage.size() <= 400
+        && isValidStringList(data.unavailableCapabilities, 25)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUrlScan(data) {
+      return data.keys().hasAll(['ownerId', 'scanId', 'submittedUrl', 'hostname', 'protocol', 'syntaxValid', 'threatProviderConnected', 'threatProviderStatus', 'riskLevel', 'indicators', 'recommendations', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'submittedUrl', 'hostname', 'protocol', 'syntaxValid', 'threatProviderConnected', 'threatProviderStatus', 'riskLevel', 'indicators', 'recommendations', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.scanId)
+        && data.submittedUrl is string && data.submittedUrl.size() >= 4 && data.submittedUrl.size() <= 2048
+        && data.hostname is string && data.hostname.size() <= 255
+        && data.protocol is string && data.protocol.size() <= 20
+        && data.syntaxValid is bool
+        && data.threatProviderConnected is bool
+        && data.threatProviderStatus is string && data.threatProviderStatus.size() <= 300
+        && isValidRiskLevel(data.riskLevel)
+        && isValidMapOrStringList(data.indicators, 25)
+        && isValidStringList(data.recommendations, 25)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPhishingScan(data) {
+      return data.keys().hasAll(['ownerId', 'scanId', 'channel', 'excerpt', 'suspiciousLinks', 'socialEngineeringIndicators', 'riskLevel', 'assessmentSummary', 'recommendations', 'sourceLabel', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'channel', 'excerpt', 'suspiciousLinks', 'socialEngineeringIndicators', 'riskLevel', 'assessmentSummary', 'recommendations', 'sourceLabel', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.scanId)
+        && data.channel is string && data.channel in ['email', 'sms', 'message']
+        && data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 4000
+        && isValidStringList(data.suspiciousLinks, 25)
+        && isValidMapOrStringList(data.socialEngineeringIndicators, 25)
+        && isValidRiskLevel(data.riskLevel)
+        && data.assessmentSummary is string && data.assessmentSummary.size() <= 3000
+        && isValidStringList(data.recommendations, 25)
+        && data.sourceLabel is string && data.sourceLabel.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidThreatIndicator(data) {
+      return data.keys().hasAll(['ownerId', 'indicatorType', 'value', 'category', 'severity', 'sourceType', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'indicatorType', 'value', 'category', 'severity', 'sourceType', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.indicatorType is string && data.indicatorType in ['domain', 'ip', 'url', 'hash', 'email']
+        && data.value is string && data.value.size() >= 1 && data.value.size() <= 512
+        && data.category is string && data.category in ['phishing', 'malware', 'c2', 'impersonation', 'synthetic_media', 'other']
+        && data.severity is string && data.severity in ['low', 'medium', 'high', 'critical']
+        && data.sourceType is string && data.sourceType in ['sample', 'user_submitted', 'live_provider']
+        && data.notes is string && data.notes.size() <= 1200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['ownerId', 'scanId', 'reportType', 'title', 'riskLevel', 'executiveSummary', 'findings', 'recommendations', 'limitations', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'reportType', 'title', 'riskLevel', 'executiveSummary', 'findings', 'recommendations', 'limitations', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.scanId)
+        && isValidScanType(data.reportType)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isValidRiskLevel(data.riskLevel)
+        && data.executiveSummary is string && data.executiveSummary.size() <= 2000
+        && isValidMapOrStringList(data.findings, 25)
+        && isValidStringList(data.recommendations, 25)
+        && data.limitations is string && data.limitations.size() <= 1200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['ownerId', 'planId', 'status', 'monthlyScanLimit', 'scansUsedThisPeriod', 'paymentProviderConnected', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'planId', 'status', 'monthlyScanLimit', 'scansUsedThisPeriod', 'paymentProviderConnected', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.planId is string && data.planId in ['free', 'pro', 'business']
+        && data.status is string && data.status in ['active', 'pending_provider', 'canceled']
+        && data.monthlyScanLimit is number && data.monthlyScanLimit >= 0 && data.monthlyScanLimit <= 100000
+        && data.scansUsedThisPeriod is number && data.scansUsedThisPeriod >= 0 && data.scansUsedThisPeriod <= 100000
+        && data.paymentProviderConnected is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageLog(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'scanType', 'resourceId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'action', 'scanType', 'resourceId', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.scanType is string && data.scanType.size() >= 1 && data.scanType.size() <= 60
+        && data.resourceId is string && data.resourceId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.actorEmail is string && data.actorEmail.size() <= 254
+        && data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 80
+        && data.targetResource is string && data.targetResource.size() <= 200
+        && data.details is string && data.details.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'company', 'message', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'company', 'message', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.company is string && data.company.size() <= 160
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProviderSetting(data) {
+      return data.keys().hasAll(['providerKey', 'displayName', 'enabled', 'endpointConfigured', 'notes', 'updatedAt'])
+        && data.keys().hasOnly(['providerKey', 'displayName', 'enabled', 'endpointConfigured', 'notes', 'updatedAt'])
+        && data.providerKey is string && data.providerKey.size() >= 1 && data.providerKey.size() <= 80
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.enabled is bool
+        && data.endpointConfigured is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- Trusted Admins Registry (Client Writes Forbidden) ----------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- Users Collection (PII Isolated) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'user'
+        && incoming().plan == 'free'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().plan == existing().plan
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'jobTitle', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Scans ----------
+    match /scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(scanId)
+        && isValidScan(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(scanId) && isAdmin() && isValidScan(incoming());
+      allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Deepfake Image Results ----------
+    match /deepfake_results/{resultId} {
+      allow get: if isValidId(resultId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(resultId)
+        && isValidDeepfakeResult(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
+      allow update: if isValidId(resultId) && isAdmin() && isValidDeepfakeResult(incoming());
+      allow delete: if isValidId(resultId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Deepfake Video Analyses ----------
+    match /video_analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(analysisId)
+        && isValidVideoAnalysis(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
+      allow update: if isValidId(analysisId) && isAdmin() && isValidVideoAnalysis(incoming());
+      allow delete: if isValidId(analysisId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- URL Scans ----------
+    match /url_scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(scanId)
+        && isValidUrlScan(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
+      allow update: if isValidId(scanId) && isAdmin() && isValidUrlScan(incoming());
+      allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Phishing Scans ----------
+    match /phishing_scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(scanId)
+        && isValidPhishingScan(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
+      allow update: if isValidId(scanId) && isAdmin() && isValidPhishingScan(incoming());
+      allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Threat Indicators (IOC Management) ----------
+    match /threat_indicators/{indicatorId} {
+      allow get: if isValidId(indicatorId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(indicatorId)
+        && isValidThreatIndicator(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(indicatorId)
+        && isValidThreatIndicator(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'severity', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(indicatorId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Security Reports ----------
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming());
+      allow delete: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Subscriptions (No Self-Escalation) ----------
+    match /subscriptions/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && isValidSubscription(incoming())
+        && incoming().ownerId == userId
+        && incoming().planId == 'free'
+        && incoming().status == 'active'
+        && incoming().monthlyScanLimit == 25
+        && incoming().scansUsedThisPeriod == 0
+        && incoming().paymentProviderConnected == false
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && isValidSubscription(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().planId == existing().planId
+            && incoming().status == existing().status
+            && incoming().monthlyScanLimit == existing().monthlyScanLimit
+            && incoming().paymentProviderConnected == existing().paymentProviderConnected
+            && incoming().scansUsedThisPeriod == existing().scansUsedThisPeriod + 1
+            && incoming().scansUsedThisPeriod <= existing().monthlyScanLimit
+            && incoming().diff(existing()).affectedKeys().hasOnly(['scansUsedThisPeriod', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Usage Logs (Append-Only) ----------
+    match /usage_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(logId)
+        && isValidUsageLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // ---------- Audit Logs (Immutable) ----------
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ---------- Public Contact Inquiries (Admin-Only Read) ----------
+    match /contact_inquiries/{inquiryId} {
+      allow create: if isValidId(inquiryId)
+        && isValidContactInquiry(incoming())
+        && incoming().createdAt == request.time;
+      allow get, list, delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // ---------- Provider Settings (Admin-Only) ----------
+    match /provider_settings/{providerId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(providerId) && isAdmin()
+        && isValidProviderSetting(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(providerId) && isAdmin();
+    }
+  }
+}

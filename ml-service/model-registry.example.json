@@ -1,0 +1,76 @@
+{
+  "_template_note": "TEMPLATE ONLY — Replace checkpoint_path, expected_sha256, and provenance/license fields with verified values outside source control before enabling. Never commit real secrets or unverified commercial claims.",
+  "models": [
+    {
+      "model_id": "custom-torchscript-v1",
+      "adapter_type": "custom_torchscript",
+      "name": "Custom TorchScript Binary Detector (Template)",
+      "version": "0.0.0-template",
+      "description": "Replace with a verified TorchScript (.torchscript/.pt) checkpoint exported via torch.jit.script or torch.jit.trace.",
+      "preferred_format": "torchscript",
+      "checkpoint_path": "",
+      "expected_sha256": "",
+      "provenance": {
+        "source_repository": "Internal / Replace with verified model source URL",
+        "reference_benchmark": "DeepfakeBench cross-dataset evaluation protocol",
+        "training_datasets_note": "Document exact training datasets and confirm commercial data licensing.",
+        "license_name": "Unverified — Replace with signed license identifier",
+        "license_url": null,
+        "license_status": "license_unclear",
+        "license_notes": "Keep as 'license_unclear' until legal/licensing review confirms 'commercial_allowed'."
+      },
+      "preprocessing": {
+        "color_space": "RGB",
+        "input_width": 224,
+        "input_height": 224,
+        "mean": [0.485, 0.456, 0.406],
+        "std": [0.229, 0.224, 0.225],
+        "scale_to_unit": true,
+        "output_convention": "single_logit_fake"
+      },
+      "calibration": {
+        "method": "sigmoid",
+        "temperature": 1.0,
+        "platt_slope": null,
+        "platt_intercept": null,
+        "threshold_note": "Calibrate on an independent holdout split before setting production thresholds."
+      },
+      "evaluation": null,
+      "active": false
+    },
+    {
+      "model_id": "xception-deepfakebench-ref",
+      "adapter_type": "deepfakebench_xception",
+      "name": "Xception — DeepfakeBench Reference Adapter (Template)",
+      "version": "ref-0.1.0",
+      "description": "Research-only reference slot (299x299 RGB, [-1, 1] normalization). No weights bundled; blocked in commercial mode.",
+      "preferred_format": "torchscript",
+      "checkpoint_path": "",
+      "expected_sha256": "",
+      "provenance": {
+        "source_repository": "https://github.com/SCLBD/DeepfakeBench",
+        "reference_benchmark": "DeepfakeBench (research & evaluation reference only)",
+        "training_datasets_note": "Academic datasets (e.g., FaceForensics++, Celeb-DF) carry non-commercial restrictions.",
+        "license_name": "Research / Benchmark Reference (Verify Weights Separately)",
+        "license_url": "https://github.com/SCLBD/DeepfakeBench",
+        "license_status": "research_only",
+        "license_notes": "Blocked in commercial mode. Use only for approved internal research benchmarks."
+      },
+      "preprocessing": {
+        "color_space": "RGB",
+        "input_width": 299,
+        "input_height": 299,
+        "mean": [0.5, 0.5, 0.5],
+        "std": [0.5, 0.5, 0.5],
+        "scale_to_unit": true,
+        "output_convention": "binary_logits_real_fake"
+      },
+      "calibration": {
+        "method": "sigmoid",
+        "temperature": 1.0
+      },
+      "evaluation": null,
+      "active": false
+    }
+  ]
+}
