@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Menu, Shield, X } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Menu, X } from 'lucide-react';
+import { LogoReticle } from './MotionGraphics';
+import { CONTACT_EMAIL } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
 
 export type PublicRoute =
@@ -12,15 +15,22 @@ export type PublicRoute =
   | 'terms'
   | 'login'
   | 'register'
-  | 'reset-password';
+  | 'reset-password'
+  | 'promo';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;
   onNavigate: (route: PublicRoute | 'dashboard') => void;
+  onOpenCheckout?: () => void;
   children: React.ReactNode;
 }
 
-export function PublicLayout({ currentRoute, onNavigate, children }: PublicLayoutProps) {
+export function PublicLayout({
+  currentRoute,
+  onNavigate,
+  onOpenCheckout,
+  children,
+}: PublicLayoutProps) {
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -41,21 +51,26 @@ export function PublicLayout({ currentRoute, onNavigate, children }: PublicLayou
     <div className="min-h-screen flex flex-col bg-[#050a14] text-slate-100">
       {/* Strict 3-zone top bar contract: Wordmark — 4 single-line links — 1 primary action */}
       <header className="sticky top-0 z-40 h-16 bg-[#050a14]/90 backdrop-blur-md border-b border-[#16243d]">
-        <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between gap-8">
-          <button
+        <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between gap-8 bg-[#070ca0]">
+          <motion.button
             type="button"
             onClick={() => handleNav('home')}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
           >
-            <img
-              src="/assets/aistudio/WhatsApp_Image_2026-11-15_at_10.39.46_PM_5a72f042.jpeg"
-              alt="CyberGuard AI logo"
-              className="w-9 h-9 rounded object-cover shrink-0"
-            />
-            <span className="bg-[#2809bf] text-[21px] border border-[#ec1bc4] text-[#e5f616]">
+            <LogoReticle>
+              <img
+                src="/assets/aistudio/Cyber_guard_acccc523.jpg"
+                alt="CyberGuard AI logo"
+                className="w-9 h-9 rounded object-cover shrink-0"
+              />
+            </LogoReticle>
+            <span className="bg-[#2a09ad] text-[21px] border border-[#ec1bc4] text-[#e5f616]">
               CyberGuard AI
             </span>
-          </button>
+          </motion.button>
 
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium">
             {navItems.map((item) => (
@@ -74,7 +89,16 @@ export function PublicLayout({ currentRoute, onNavigate, children }: PublicLayou
             ))}
           </nav>
 
-          <div className="hidden md:flex items-center shrink-0">
+          <div className="hidden md:flex items-center gap-3 shrink-0">
+            {onOpenCheckout && (
+              <button
+                type="button"
+                onClick={onOpenCheckout}
+                className="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                Subscribe Now
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleNav(user ? 'dashboard' : 'login')}
@@ -108,10 +132,22 @@ export function PublicLayout({ currentRoute, onNavigate, children }: PublicLayou
                 {item.label}
               </button>
             ))}
+            {onOpenCheckout && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenCheckout();
+                }}
+                className="w-full mt-2 px-4 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md cursor-pointer"
+              >
+                Subscribe Now
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleNav(user ? 'dashboard' : 'login')}
-              className="w-full mt-2 px-4 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md"
+              className="w-full mt-2 px-4 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md cursor-pointer"
             >
               {user ? 'Open Console' : 'Sign In'}
             </button>
@@ -124,13 +160,28 @@ export function PublicLayout({ currentRoute, onNavigate, children }: PublicLayou
       <footer className="border-t border-[#16243d] bg-[#060c18]">
         <div className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2 space-y-3">
-            <div className="flex items-center gap-2 text-white font-semibold">
-              <Shield className="w-4 h-4 text-blue-500" />
+            <div className="flex items-center gap-3 text-white font-semibold">
+              <LogoReticle>
+                <img
+                  src="/assets/aistudio/Cyber_guard_acccc523.jpg"
+                  alt="CyberGuard AI logo"
+                  className="w-8 h-8 rounded object-cover shrink-0"
+                />
+              </LogoReticle>
               <span>CyberGuard AI</span>
             </div>
             <p className="text-sm text-slate-400 max-w-md leading-relaxed">
               Detect Threats. Verify Reality. Protect Digital Identity. Built for individuals,
               security analysts, and organizations demanding transparent, auditable verification.
+            </p>
+            <p className="text-sm text-slate-400">
+              Contact:{' '}
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="text-slate-300 hover:text-white underline underline-offset-4 font-mono text-xs"
+              >
+                {CONTACT_EMAIL}
+              </a>
             </p>
           </div>
           <div className="space-y-2.5 text-sm">
@@ -146,6 +197,9 @@ export function PublicLayout({ currentRoute, onNavigate, children }: PublicLayou
             </button>
             <button type="button" onClick={() => handleNav('contact')} className="block text-slate-400 hover:text-white transition-colors">
               Contact
+            </button>
+            <button type="button" onClick={() => handleNav('promo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
+              Promo Video (30s)
             </button>
           </div>
           <div className="space-y-2.5 text-sm">

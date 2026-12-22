@@ -1,7 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, FileCheck2, Link2, MailWarning, Shield, ShieldCheck } from 'lucide-react';
-import { SUBSCRIPTION_PLANS } from '../../shared/types';
+import { ArrowRight, CheckCircle2, CreditCard, FileCheck2, Link2, MailWarning, Shield, ShieldCheck } from 'lucide-react';
+import {
+  CONTACT_EMAIL,
+  SUBSCRIPTION_PLANS,
+  type ContactNotifyResponse,
+  type ContactSecurityConfigResponse,
+  type ContactValidationResponse,
+  type PlanId,
+} from '../../shared/types';
+import { FaqSection } from '../components/FaqSection';
 import {
   AmbientGridBackdrop,
   HeroForensicOverlay,
@@ -10,6 +18,7 @@ import {
   ScrollProgressBar,
 } from '../components/MotionGraphics';
 import type { PublicRoute } from '../components/PublicLayout';
+import { TurnstileWidget } from '../components/TurnstileWidget';
 import { useAuth } from '../contexts/AuthContext';
 import { submitContactInquiry } from '../services/firestoreService';
 
@@ -50,7 +59,15 @@ function ImageFrame({
   );
 }
 
-export function HomePage({ onNavigate }: { onNavigate: (route: PublicRoute | 'dashboard') => void }) {
+export function HomePage({
+  onNavigate,
+  onOpenCheckout,
+  onOpenDemo,
+}: {
+  onNavigate: (route: PublicRoute | 'dashboard') => void;
+  onOpenCheckout?: () => void;
+  onOpenDemo?: () => void;
+}) {
   const { user } = useAuth();
 
   return (
@@ -67,18 +84,18 @@ export function HomePage({ onNavigate }: { onNavigate: (route: PublicRoute | 'da
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
               className="lg:col-span-6 flex flex-col justify-center"
             >
-              <p className="text-xs font-medium tracking-wide text-blue-400 mb-4">
-                Enterprise Cybersecurity · Media Forensics · Defensive AI
+              <p className="text-[15px] font-normal text-center tracking-wide text-blue-400 mb-4">
+                Never compromise your security—secure your digital world with CyberGuard AI.
               </p>
-              <h1 className="text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.1] font-semibold tracking-tight text-white mb-6">
+              <h1 className="text-[29px] text-center leading-[1.1] font-semibold tracking-tight text-[#18d51e] mb-6">
                 Detect threats. Verify reality. Protect digital identity.
               </h1>
-              <p className="text-base text-slate-300 leading-relaxed max-w-xl mb-8">
+              <p className="text-base text-[#2c0bef] leading-relaxed max-w-xl mb-8">
                 CyberGuard AI unites zero-SSRF URL triage, AI-assisted phishing analysis, modular
                 deepfake forensic adapters, and auditable PDF reporting in a single workspace built
                 for transparent security decisions.
               </p>
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3.5">
                 <motion.button
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.98 }}
@@ -90,6 +107,32 @@ export function HomePage({ onNavigate }: { onNavigate: (route: PublicRoute | 'da
                   <span>{user ? 'Go to Dashboard' : 'Start Free Workspace'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </motion.button>
+                {onOpenDemo && (
+                  <motion.button
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.98 }}
+                    transition={{ duration: 0.16 }}
+                    type="button"
+                    onClick={onOpenDemo}
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-500 rounded-md transition-colors cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Try Live Demo</span>
+                  </motion.button>
+                )}
+                {onOpenCheckout && (
+                  <motion.button
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.98 }}
+                    transition={{ duration: 0.16 }}
+                    type="button"
+                    onClick={onOpenCheckout}
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-md transition-colors cursor-pointer"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    <span>Subscribe Now</span>
+                  </motion.button>
+                )}
                 <motion.button
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.98 }}
@@ -99,6 +142,16 @@ export function HomePage({ onNavigate }: { onNavigate: (route: PublicRoute | 'da
                   className="px-6 py-3 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 rounded-md transition-colors cursor-pointer"
                 >
                   Explore Capabilities
+                </motion.button>
+                <motion.button
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={{ duration: 0.16 }}
+                  type="button"
+                  onClick={() => onNavigate('promo')}
+                  className="px-5 py-3 text-sm font-medium text-cyan-300 hover:text-white border border-cyan-500/50 hover:border-cyan-400 bg-cyan-950/30 rounded-md transition-colors cursor-pointer"
+                >
+                  Watch 30s Promo
                 </motion.button>
               </div>
             </motion.div>
@@ -267,6 +320,9 @@ export function HomePage({ onNavigate }: { onNavigate: (route: PublicRoute | 'da
           </motion.button>
         </RevealBlock>
       </section>
+
+      {/* Frequently Asked Questions */}
+      <FaqSection />
     </div>
   );
 }
@@ -314,7 +370,8 @@ export function FeaturesPage({ onNavigate }: { onNavigate: (route: PublicRoute |
         </h1>
         <p className="text-slate-300 leading-relaxed">
           Every workflow validates inputs server-side, stores owner-isolated records in Cloud
-          Firestore, and avoids simulated accuracy metrics.
+          Firestore, and never fabricates threat or deepfake scores (overview map visuals are
+          clearly labeled as Simulated Telemetry (Demo Only)).
         </p>
       </div>
 
@@ -348,7 +405,13 @@ export function FeaturesPage({ onNavigate }: { onNavigate: (route: PublicRoute |
   );
 }
 
-export function PricingPage({ onNavigate }: { onNavigate: (route: PublicRoute | 'dashboard') => void }) {
+export function PricingPage({
+  onNavigate,
+  onOpenCheckout,
+}: {
+  onNavigate: (route: PublicRoute | 'dashboard') => void;
+  onOpenCheckout?: (planId: PlanId) => void;
+}) {
   const plans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -359,8 +422,10 @@ export function PricingPage({ onNavigate }: { onNavigate: (route: PublicRoute | 
           Transparent tiers for individuals and security teams
         </h1>
         <p className="text-slate-300 leading-relaxed">
-          Start on the Free plan immediately. Paid plan upgrades require a connected payment
-          provider; CyberGuard AI never simulates completed charges.
+          Start with a strictly one-time Free Trial (one per user ID and email address). Paid Pro
+          and Business upgrades are paid via Airtm to{' '}
+          <span className="font-mono text-white">mdniloyparves76@gmail.com</span> and activated
+          after Transaction ID verification.
         </p>
       </div>
 
@@ -381,7 +446,7 @@ export function PricingPage({ onNavigate }: { onNavigate: (route: PublicRoute | 
 
               <div className="border-t border-[#16243d] pt-5 mb-6 space-y-2 text-xs text-slate-400 font-mono tabular-nums">
                 <div className="flex justify-between">
-                  <span>Monthly scans</span>
+                  <span>{plan.id === 'free' ? 'One-time trial scans' : 'Monthly scans'}</span>
                   <span className="text-slate-200">{plan.monthlyScanLimit.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
@@ -402,14 +467,20 @@ export function PricingPage({ onNavigate }: { onNavigate: (route: PublicRoute | 
 
             <button
               type="button"
-              onClick={() => onNavigate('register')}
+              onClick={() => {
+                if (plan.id === 'free' || !onOpenCheckout) {
+                  onNavigate('register');
+                } else {
+                  onOpenCheckout(plan.id);
+                }
+              }}
               className={`w-full py-2.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
                 plan.id === 'pro'
                   ? 'bg-blue-600 hover:bg-blue-500 text-white'
                   : 'bg-[#122038] hover:bg-[#1a2e50] text-slate-100 border border-[#243859]'
               }`}
             >
-              {plan.id === 'free' ? 'Get Started Free' : 'Create Account & View Billing'}
+              {plan.id === 'free' ? 'Claim One-Time Free Trial' : 'Subscribe via Airtm'}
             </button>
           </div>
         ))}
@@ -477,30 +548,133 @@ export function ContactPage() {
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
   const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState(''); // Honeypot trap field
+  const [challengeToken, setChallengeToken] = useState('');
+  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetCount, setTurnstileResetCount] = useState(0);
+  const [configLoading, setConfigLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const loadContactConfig = async () => {
+    setConfigLoading(true);
+    try {
+      const res = await fetch('/api/contact/config');
+      if (!res.ok) return;
+      const data = (await res.json()) as ContactSecurityConfigResponse;
+      setChallengeToken(data.challengeToken || '');
+      setTurnstileEnabled(Boolean(data.turnstileEnabled && data.turnstileSiteKey));
+      setTurnstileSiteKey(data.turnstileSiteKey || '');
+    } catch {
+      // Surface clearly on submit if server security token could not be fetched
+    } finally {
+      setConfigLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadContactConfig();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus(null);
-    if (!name.trim() || !email.includes('@') || message.trim().length < 10) {
+    if (!name.trim() || name.trim().length < 2 || !email.includes('@') || message.trim().length < 10) {
       setStatus({
         type: 'error',
-        text: 'Please provide your name, a valid email address, and a message of at least 10 characters.',
+        text: 'Please provide your name (2+ characters), a valid email address, and a message of at least 10 characters.',
       });
       return;
     }
+    if (!challengeToken) {
+      setStatus({
+        type: 'error',
+        text: 'Form security session is not ready yet. Please wait a second and try again.',
+      });
+      void loadContactConfig();
+      return;
+    }
+    if (turnstileEnabled && !turnstileToken) {
+      setStatus({
+        type: 'error',
+        text: 'Please complete the human verification check before submitting.',
+      });
+      return;
+    }
+
     setSubmitting(true);
+    let consumedChallenge = false;
     try {
-      await submitContactInquiry({ name, email, company, message });
+      // Step 1: Server-side validation, rate limit, bot check, spam & duplicate guard
+      const validateRes = await fetch('/api/contact/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email,
+          company,
+          message,
+          website,
+          challengeToken,
+          turnstileToken,
+        }),
+      });
+      const validateData = (await validateRes.json()) as Partial<ContactValidationResponse> & {
+        error?: string;
+      };
+      if (!validateRes.ok || !validateData.ok || !validateData.inquiryId || !validateData.receiptToken) {
+        if (validateRes.status === 400 || validateRes.status === 409) {
+          consumedChallenge = true;
+        }
+        throw new Error(validateData.error || 'Unable to validate your inquiry right now.');
+      }
+      consumedChallenge = true;
+
+      // Step 2: Atomic Firestore storage + daily dedup lock (no email sent if this fails)
+      await submitContactInquiry({
+        inquiryId: validateData.inquiryId,
+        name: validateData.sanitized?.name || name,
+        email: validateData.sanitized?.email || email,
+        company: validateData.sanitized?.company || company,
+        message: validateData.sanitized?.message || message,
+        contentHash: validateData.contentHash || '',
+        dedupKey: validateData.dedupKey || '',
+        spamScore: validateData.spamScore ?? 0,
+      });
+
+      // Step 3: Trigger notification email strictly AFTER Firestore write succeeded
+      let notifyNote = `Our team will review it in the Admin Inbox and respond from ${CONTACT_EMAIL}.`;
+      try {
+        const notifyRes = await fetch('/api/contact/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            receiptToken: validateData.receiptToken,
+            inquiryId: validateData.inquiryId,
+            firestoreCommitted: true,
+          }),
+        });
+        if (notifyRes.ok) {
+          const notifyData = (await notifyRes.json()) as ContactNotifyResponse;
+          if (notifyData.sent) {
+            notifyNote = `An email alert was also dispatched to our security team (${CONTACT_EMAIL}).`;
+          }
+        }
+      } catch {
+        // Storage already succeeded — do not show a false failure to the user
+      }
+
       setStatus({
         type: 'success',
-        text: 'Inquiry submitted and stored securely. Our team will review it in the admin queue.',
+        text: `Inquiry submitted and stored securely. ${notifyNote}`,
       });
       setName('');
       setEmail('');
       setCompany('');
       setMessage('');
+      setWebsite('');
     } catch (err) {
       setStatus({
         type: 'error',
@@ -508,6 +682,11 @@ export function ContactPage() {
       });
     } finally {
       setSubmitting(false);
+      if (consumedChallenge || turnstileEnabled) {
+        setTurnstileToken('');
+        setTurnstileResetCount((c) => c + 1);
+        void loadContactConfig();
+      }
     }
   };
 
@@ -515,15 +694,41 @@ export function ContactPage() {
     <div className="max-w-3xl mx-auto px-6 py-16">
       <p className="text-xs font-medium text-blue-400 mb-3">Contact Sales &amp; Security</p>
       <h1 className="text-4xl font-semibold tracking-tight text-white mb-4">Get in touch</h1>
-      <p className="text-slate-300 mb-10">
+      <p className="text-slate-300 mb-3">
         Questions about integrating dedicated PyTorch/OpenCV forensic workers, enterprise SSO, or
         threat intelligence feeds? Send us a message below.
+      </p>
+      <p className="text-sm text-slate-400 mb-10">
+        Direct email:{' '}
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          className="text-blue-400 hover:text-blue-300 underline underline-offset-4 font-mono"
+        >
+          {CONTACT_EMAIL}
+        </a>
       </p>
 
       <form
         onSubmit={handleSubmit}
-        className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-8 space-y-5"
+        className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-8 space-y-5 relative"
       >
+        {/* Honeypot anti-spam trap (hidden from real users and assistive tech) */}
+        <div
+          aria-hidden="true"
+          className="absolute -left-[9999px] top-auto w-px h-px overflow-hidden opacity-0 pointer-events-none"
+        >
+          <label htmlFor="contact-website">Website</label>
+          <input
+            id="contact-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
             <label className="block text-sm font-medium text-slate-200 mb-1.5" htmlFor="contact-name">
@@ -533,6 +738,7 @@ export function ContactPage() {
               id="contact-name"
               type="text"
               required
+              minLength={2}
               maxLength={120}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -587,7 +793,19 @@ export function ContactPage() {
             className="w-full px-3.5 py-2.5 bg-[#050a14] border border-[#243859] rounded-md text-sm text-white focus:outline-none focus:border-blue-500 resize-y"
             placeholder="Tell us about your security workflow, scan volume, or integration needs."
           />
+          <p className="text-[11px] text-slate-500 mt-1 text-right font-mono tabular-nums">
+            {message.length}/2000
+          </p>
         </div>
+
+        {turnstileEnabled && (
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            resetCounter={turnstileResetCount}
+            onVerify={(token) => setTurnstileToken(token)}
+            onExpire={() => setTurnstileToken('')}
+          />
+        )}
 
         {status && (
           <div
@@ -601,13 +819,18 @@ export function ContactPage() {
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-6 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white rounded-md transition-colors cursor-pointer"
-        >
-          {submitting ? 'Submitting...' : 'Send Inquiry'}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="submit"
+            disabled={submitting || configLoading}
+            className="px-6 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white rounded-md transition-colors cursor-pointer"
+          >
+            {submitting ? 'Validating & Sending...' : 'Send Inquiry'}
+          </button>
+          <span className="text-[11px] text-slate-500">
+            Protected against spam, bots, and duplicate submissions.
+          </span>
+        </div>
       </form>
     </div>
   );

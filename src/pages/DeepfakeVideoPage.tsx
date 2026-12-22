@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Film, Upload } from 'lucide-react';
 import { FIELD_LIMITS } from '../../shared/types';
+import { ModelCalibrationWidget } from '../components/ModelCalibrationWidget';
+import { ScannerCardEntry } from '../components/MotionGraphics';
 import { useAuth } from '../contexts/AuthContext';
-import { createScanRecordAndDetail } from '../services/firestoreService';
+import { assertScanQuotaAvailable, createScanRecordAndDetail } from '../services/firestoreService';
 
 interface VideoScanResponse {
   fileName: string;
@@ -74,6 +76,7 @@ export function DeepfakeVideoPage() {
     setSavedNotice(false);
 
     try {
+      await assertScanQuotaAvailable(user.uid);
       const token = await getIdToken();
       const formData = new FormData();
       formData.append('video', file);
@@ -158,7 +161,10 @@ export function DeepfakeVideoPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-5">
+        <ScannerCardEntry
+          active={loading}
+          className="lg:col-span-5 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-5"
+        >
           <label
             htmlFor="video-upload"
             className="flex flex-col items-center justify-center border border-dashed border-[#2a4066] hover:border-blue-500 rounded-lg p-8 text-center cursor-pointer transition-colors bg-[#070e1c]"
@@ -224,7 +230,7 @@ export function DeepfakeVideoPage() {
           >
             {loading ? 'Verifying Signature & Hashing...' : 'Verify Metadata & Check Pipeline'}
           </button>
-        </div>
+        </ScannerCardEntry>
 
         <div className="lg:col-span-7 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6">
           {!result ? (
@@ -276,6 +282,8 @@ export function DeepfakeVideoPage() {
           )}
         </div>
       </div>
+
+      <ModelCalibrationWidget modality="video" />
     </div>
   );
 }

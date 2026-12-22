@@ -1,0 +1,24 @@
+# CyberGuard AI — Cloudflare Deployment Template (DO NOT COMMIT SECRETS)
+# Copy to wrangler.toml only after approval to deploy.
+#
+# Architecture:
+#   Option A (Recommended): Full-stack Express container on Cloud Run / VPS behind
+#   Cloudflare Proxy (Orange Cloud) with Full (strict) SSL/TLS + Cloudflare WAF +
+#   Turnstile.
+#   Option B: Cloudflare Pages for static dist/ + Origin API routed via Cloudflare
+#   Tunnel or custom Worker proxy to your backend origin.
+
+name = "cyberguard-ai"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+[vars]
+# Non-secret public runtime variables only.
+# Store ALL secrets with: npx wrangler secret put <VAR_NAME>
+CLOUDFLARE_PROXY_ENABLED = "true"
+LOG_LEVEL = "info"
+
+# Example Cloudflare Route (uncomment and set your real domain before deploying):
+# [[routes]]
+# pattern = "cyberguard.example.com/*"
+# zone_name = "example.com"

@@ -112,6 +112,7 @@ export function ScanHistoryPage({ onExplainInAssistant }: ScanHistoryPageProps) 
           <option value="phishing_scan">Phishing Triage</option>
           <option value="deepfake_image">Image Forensics</option>
           <option value="deepfake_video">Video Forensics</option>
+          <option value="malware_scan">Malware Static Analysis</option>
         </select>
         <select
           value={riskFilter}

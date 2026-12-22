@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { AlertTriangle, BotMessageSquare, Info, Link2, MailWarning } from 'lucide-react';
 import type { IndicatorFinding, RiskLevel } from '../../shared/types';
+import { ScannerReticle } from '../components/MotionGraphics';
 import { RiskLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
-import { createScanRecordAndDetail } from '../services/firestoreService';
+import { assertScanQuotaAvailable, createScanRecordAndDetail } from '../services/firestoreService';
 import type { AssistantExplainPayload } from './ScanHistoryPage';
 
 interface PhishingResponse {
@@ -45,6 +47,7 @@ export function PhishingDetectorPage({
     setSavedNotice(false);
 
     try {
+      await assertScanQuotaAvailable(user.uid);
       const token = await getIdToken();
       const res = await fetch('/api/scan/phishing', {
         method: 'POST',
@@ -123,10 +126,14 @@ export function PhishingDetectorPage({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <form
+        <motion.form
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
           onSubmit={handleAnalyze}
-          className="lg:col-span-6 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-5"
+          className="relative overflow-hidden lg:col-span-6 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-5"
         >
+          <ScannerReticle active={loading} />
           <div className="flex items-center justify-between gap-4">
             <span className="text-sm font-medium text-slate-200">Message Channel</span>
             <div className="inline-flex bg-[#050a14] border border-[#1e304d] rounded-md p-1 gap-1">
@@ -234,7 +241,7 @@ export function PhishingDetectorPage({
           >
             {loading ? 'Running AI Language Assessment...' : 'Analyze for Phishing'}
           </button>
-        </form>
+        </motion.form>
 
         <div className="lg:col-span-6 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6">
           {!result ? (

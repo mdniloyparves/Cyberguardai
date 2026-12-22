@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Shield } from 'lucide-react';
 import type { PublicRoute } from '../components/PublicLayout';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -61,7 +60,11 @@ export function AuthPage({ mode, onNavigate }: AuthPageProps) {
     <div className="min-h-[calc(100vh-12rem)] flex items-center justify-center px-6 py-16">
       <div className="w-full max-w-md bg-[#0a1222] border border-[#1e304d] rounded-lg p-8">
         <div className="flex items-center gap-2.5 mb-6">
-          <Shield className="w-5 h-5 text-blue-500" />
+          <img
+            src="/assets/aistudio/Cyber_guard_acccc523.jpg"
+            alt="CyberGuard AI logo"
+            className="w-8 h-8 rounded object-cover shrink-0"
+          />
           <span className="text-base font-semibold text-white">CyberGuard AI</span>
         </div>
 

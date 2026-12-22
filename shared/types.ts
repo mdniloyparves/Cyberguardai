@@ -1,8 +1,9 @@
 export type UserRole = 'user' | 'admin';
 export type PlanId = 'free' | 'pro' | 'business';
-export type ScanType = 'deepfake_image' | 'deepfake_video' | 'url_scan' | 'phishing_scan';
+export type ScanType = 'deepfake_image' | 'deepfake_video' | 'url_scan' | 'phishing_scan' | 'malware_scan';
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical' | 'inconclusive';
 export type EngineStatus = 'completed' | 'preliminary_only' | 'detector_unavailable';
+export type EngineProvenance = 'validated_ml' | 'deterministic_static' | 'live_threat_intel' | 'ai_preliminary' | 'demo_static' | 'not_connected';
 export type IndicatorType = 'domain' | 'ip' | 'url' | 'hash' | 'email';
 export type ThreatCategory = 'phishing' | 'malware' | 'c2' | 'impersonation' | 'synthetic_media' | 'other';
 export type ThreatSeverity = 'low' | 'medium' | 'high' | 'critical';
@@ -10,6 +11,10 @@ export type ThreatSourceType = 'sample' | 'user_submitted' | 'live_provider';
 
 export const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 export const SHA256_PATTERN = /^[a-f0-9]{64}$/;
+export const AIRTM_RECEIVER_EMAIL = 'mdniloyparves76@gmail.com';
+export const CONTACT_EMAIL = 'growbizaiautomation@gmail.com';
+export const AIRTM_TRANSACTION_ID_PATTERN = /^[a-zA-Z0-9_-]{6,64}$/;
+export const FREE_TRIAL_SCAN_LIMIT = 25;
 
 export const FIELD_LIMITS = {
   DISPLAY_NAME_MAX: 120,
@@ -29,10 +34,16 @@ export const FIELD_LIMITS = {
   NOTES_MAX: 1200,
   REPORT_TITLE_MAX: 200,
   REPORT_SUMMARY_MAX: 2000,
+  CONTACT_NAME_MAX: 120,
+  CONTACT_COMPANY_MAX: 160,
   CONTACT_MSG_MAX: 2000,
+  CONTACT_ADMIN_NOTES_MAX: 1000,
   MAX_ARRAY_ITEMS: 25,
   MAX_IMAGE_BYTES: 10 * 1024 * 1024, // 10 MB
   MAX_VIDEO_BYTES: 50 * 1024 * 1024, // 50 MB
+  MAX_MALWARE_FILE_BYTES: 15 * 1024 * 1024, // 15 MB
+  MAX_IMAGE_DIMENSION: 8192,
+  MAX_IMAGE_PIXELS: 50_000_000,
 } as const;
 
 export interface PlanDefinition {
@@ -40,6 +51,7 @@ export interface PlanDefinition {
   name: string;
   audience: string;
   monthlyPriceDisplay: string;
+  monthlyPriceUsd: number;
   monthlyScanLimit: number;
   maxUploadMb: number;
   features: string[];
@@ -49,20 +61,21 @@ export interface PlanDefinition {
 export const SUBSCRIPTION_PLANS: Record<PlanId, PlanDefinition> = {
   free: {
     id: 'free',
-    name: 'Free',
-    audience: 'For individual evaluation',
-    monthlyPriceDisplay: '$0 / month',
+    name: 'Free Trial',
+    audience: 'One-time trial per user ID & email',
+    monthlyPriceDisplay: '$0 (One-Time Trial)',
+    monthlyPriceUsd: 0,
     monthlyScanLimit: 25,
     maxUploadMb: 10,
     features: [
-      '25 scans per month across URL, phishing, and media triage',
+      '25 scans one-time across URL, phishing, and media triage',
       'Basic printable and PDF forensic reports',
       'AI Security Assistant for defensive Q&A',
       'Personal scan history (up to 50 recent records)',
     ],
     limitations: [
-      'Single analyst seat',
-      'External ML detector adapters require Pro or Business',
+      'Strictly one free trial per user ID and email address',
+      'Repeat trials are blocked; paid upgrades require Airtm',
     ],
   },
   pro: {
@@ -70,6 +83,7 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanDefinition> = {
     name: 'Pro',
     audience: 'For security analysts and creators',
     monthlyPriceDisplay: '$49 / month',
+    monthlyPriceUsd: 49,
     monthlyScanLimit: 500,
     maxUploadMb: 50,
     features: [
@@ -80,7 +94,7 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanDefinition> = {
     ],
     limitations: [
       'Single organization workspace',
-      'Payment provider integration required to activate billing',
+      'Activated after Airtm Transaction ID verification',
     ],
   },
   business: {
@@ -88,6 +102,7 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanDefinition> = {
     name: 'Business',
     audience: 'For enterprise SOC and trust teams',
     monthlyPriceDisplay: '$249 / month',
+    monthlyPriceUsd: 249,
     monthlyScanLimit: 5000,
     maxUploadMb: 100,
     features: [
@@ -97,10 +112,120 @@ export const SUBSCRIPTION_PLANS: Record<PlanId, PlanDefinition> = {
       'Executive PDF briefs and compliance documentation',
     ],
     limitations: [
-      'Requires connected payment provider & deployment agreements',
+      'Activated after Airtm Transaction ID verification',
     ],
   },
 };
+
+export type ContactInquiryStatus = 'new' | 'read' | 'replied' | 'archived' | 'spam';
+
+export interface ContactSecurityConfigResponse {
+  challengeToken: string;
+  turnstileEnabled: boolean;
+  turnstileSiteKey: string;
+  appCheckEnabled: boolean;
+  minSubmitMs: number;
+  notificationConfigured: boolean;
+}
+
+export interface ContactValidationResponse {
+  ok: true;
+  inquiryId: string;
+  receiptToken: string;
+  contentHash: string;
+  dedupKey: string;
+  spamScore: number;
+  sanitized: {
+    name: string;
+    email: string;
+    company: string;
+    message: string;
+  };
+  verificationMode: 'turnstile' | 'app_check' | 'challenge_and_honeypot';
+}
+
+export interface ContactNotifyResponse {
+  ok: boolean;
+  sent: boolean;
+  status: 'sent' | 'provider_not_configured' | 'failed';
+  channel: 'resend' | 'webhook' | 'none';
+  message: string;
+}
+
+export type AirtmPaymentStatus = 'pending_verification' | 'approved' | 'rejected' | 'refunded';
+
+export interface AirtmBillingStatus {
+  paymentProviderConnected: boolean;
+  providerName: string;
+  receiverEmail: string;
+  verificationMode: 'manual_transaction_id';
+  webhookConfigured?: boolean;
+  statusMessage: string;
+}
+
+export interface ThreatIntelProviderSummary {
+  id: 'virustotal' | 'google_safe_browsing' | 'abuseipdb' | 'urlhaus' | 'malwarebazaar' | 'custom';
+  label: string;
+  configured: boolean;
+  supportedTypes: IndicatorType[];
+}
+
+export interface ThreatIntelProviderResult {
+  provider: ThreatIntelProviderSummary['id'];
+  providerLabel: string;
+  queried: boolean;
+  verdict: 'malicious' | 'suspicious' | 'clean' | 'unknown' | 'error';
+  positives?: number;
+  totalEngines?: number;
+  confidenceScore?: number | null;
+  categories: string[];
+  summary: string;
+  checkedAt: string;
+}
+
+export interface ThreatIntelLookupResponse {
+  indicator: string;
+  indicatorType: IndicatorType | 'invalid';
+  liveLookupPerformed: boolean;
+  cacheHit: boolean;
+  cachedAt: string | null;
+  ttlSeconds: number;
+  overallVerdict: 'malicious' | 'suspicious' | 'clean' | 'unverified';
+  providersConfigured: number;
+  providersQueried: string[];
+  providerResults: ThreatIntelProviderResult[];
+  summary: string;
+  recommendations: string[];
+}
+
+export interface MalwareStaticAnalysisResult {
+  fileName: string;
+  declaredMimeType: string;
+  detectedFileType: string;
+  extensionMismatch: boolean;
+  fileSize: number;
+  hashes: {
+    sha256: string;
+    sha1: string;
+    md5: string;
+  };
+  entropy: number;
+  highEntropyPacked: boolean;
+  suspiciousStrings: string[];
+  extractedUrls: string[];
+  extractedIps: string[];
+  riskLevel: RiskLevel;
+  engineProvenance: EngineProvenance;
+  indicators: IndicatorFinding[];
+  threatIntel: ThreatIntelLookupResponse | null;
+  aiAssessment: {
+    executed: boolean;
+    sourceLabel: string;
+    summary: string;
+  };
+  recommendations: string[];
+  limitations: string;
+}
 
 export interface IndicatorFinding {
   label: string;
@@ -235,6 +360,25 @@ export interface ModelEvaluationMetricsView {
   false_negative_rate: number;
   evaluated_at: string;
   notes?: string;
+}
+
+export interface DetectorCalibrationSummary {
+  modality: 'image' | 'video';
+  serviceConnected: boolean;
+  detectorStatus: ImageDetectorStatusValue;
+  modelLoaded: boolean;
+  modelName: string | null;
+  modelVersion: string | null;
+  calibrationEnabled: boolean;
+  calibrationMethod: string | null;
+  expectedFormat: string;
+  checkpointStatus: string;
+  licenseStatus: ModelLicenseStatus | null;
+  device: string;
+  preprocessingSummary: string;
+  evaluation: ModelEvaluationMetricsView | null;
+  unavailableReason: string | null;
+  checkedAt: string;
 }
 
 export interface ModelRegistryEntryView {

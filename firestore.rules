@@ -24,6 +24,22 @@ service cloud.firestore {
       return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
     }
 
+    function isOwnEmailHash(emailHash) {
+      return request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && isValidSha256(emailHash)
+        && hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower() == emailHash;
+    }
+
+    function isOwnTxHash(txId, txHash) {
+      return txId is string
+        && txId.size() >= 6
+        && txId.size() <= 64
+        && txId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(txHash)
+        && hashing.sha256(txId.lower().toUtf8()).toHexString().lower() == txHash;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -38,7 +54,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email == 'niloyparves69@gmail.com' ||
+        request.auth.token.email.lower() in ['growbizaiautomation@gmail.com', 'niloyparves69@gmail.com'] ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -48,7 +64,7 @@ service cloud.firestore {
     }
 
     function isValidScanType(val) {
-      return val is string && val in ['deepfake_image', 'deepfake_video', 'url_scan', 'phishing_scan'];
+      return val is string && val in ['deepfake_image', 'deepfake_video', 'url_scan', 'phishing_scan', 'malware_scan'];
     }
 
     function isValidStringList(val, maxItems) {
@@ -89,19 +105,41 @@ service cloud.firestore {
 
     function isValidDeepfakeResult(data) {
       return data.keys().hasAll(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'mlDetectorConnected', 'mlStatusMessage', 'preliminaryObservations', 'visualIndicators', 'limitations', 'riskLevel', 'createdAt'])
-        && data.keys().hasOnly(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'mlDetectorConnected', 'mlStatusMessage', 'preliminaryObservations', 'visualIndicators', 'limitations', 'riskLevel', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'fileName', 'mimeType', 'fileSize', 'sha256', 'mlDetectorConnected', 'mlStatusMessage', 'detectorStatus', 'modelVersion', 'preliminaryObservations', 'visualIndicators', 'limitations', 'riskLevel', 'createdAt'])
         && isValidId(data.ownerId)
         && isValidId(data.scanId)
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
         && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
-        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 104857600
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 10485760
         && isValidSha256(data.sha256)
         && data.mlDetectorConnected is bool
         && data.mlStatusMessage is string && data.mlStatusMessage.size() <= 400
+        && (!('detectorStatus' in data) || (data.detectorStatus is string && data.detectorStatus in ['not_configured', 'ready', 'checkpoint_error', 'inference_error', 'unreachable']))
+        && (!('modelVersion' in data) || data.modelVersion == null || (data.modelVersion is string && data.modelVersion.size() <= 120))
         && data.preliminaryObservations is string && data.preliminaryObservations.size() <= 4000
         && isValidMapOrStringList(data.visualIndicators, 25)
         && data.limitations is string && data.limitations.size() <= 1200
         && isValidRiskLevel(data.riskLevel)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMalwareScan(data) {
+      return data.keys().hasAll(['ownerId', 'scanId', 'fileName', 'detectedFileType', 'extensionMismatch', 'fileSize', 'sha256', 'entropy', 'highEntropyPacked', 'riskLevel', 'engineProvenance', 'indicators', 'recommendations', 'limitations', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'scanId', 'fileName', 'detectedFileType', 'extensionMismatch', 'fileSize', 'sha256', 'entropy', 'highEntropyPacked', 'riskLevel', 'engineProvenance', 'indicators', 'recommendations', 'limitations', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.scanId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.detectedFileType is string && data.detectedFileType.size() >= 1 && data.detectedFileType.size() <= 120
+        && data.extensionMismatch is bool
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 15728640
+        && isValidSha256(data.sha256)
+        && data.entropy is number && data.entropy >= 0 && data.entropy <= 8
+        && data.highEntropyPacked is bool
+        && isValidRiskLevel(data.riskLevel)
+        && data.engineProvenance is string && data.engineProvenance in ['validated_ml', 'deterministic_static', 'live_threat_intel', 'ai_preliminary', 'demo_static', 'not_connected']
+        && isValidMapOrStringList(data.indicators, 25)
+        && isValidStringList(data.recommendations, 25)
+        && data.limitations is string && data.limitations.size() <= 1200
         && data.createdAt is timestamp;
     }
 
@@ -112,7 +150,7 @@ service cloud.firestore {
         && isValidId(data.scanId)
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
         && data.mimeType is string && data.mimeType in ['video/mp4', 'video/webm', 'video/quicktime']
-        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 524288000
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 52428800
         && isValidSha256(data.sha256)
         && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400))
         && (!('width' in data) || (data.width is number && data.width >= 0 && data.width <= 16384))
@@ -185,16 +223,118 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPeriodKey(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
     function isValidSubscription(data) {
       return data.keys().hasAll(['ownerId', 'planId', 'status', 'monthlyScanLimit', 'scansUsedThisPeriod', 'paymentProviderConnected', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'planId', 'status', 'monthlyScanLimit', 'scansUsedThisPeriod', 'paymentProviderConnected', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'planId', 'status', 'monthlyScanLimit', 'scansUsedThisPeriod', 'paymentProviderConnected', 'freeTrialClaimed', 'freeTrialEmailHash', 'lastScanId', 'periodKey', 'currentPeriodEnd', 'cancelAtPeriodEnd', 'lastPaymentId', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.planId is string && data.planId in ['free', 'pro', 'business']
-        && data.status is string && data.status in ['active', 'pending_provider', 'canceled']
-        && data.monthlyScanLimit is number && data.monthlyScanLimit >= 0 && data.monthlyScanLimit <= 100000
-        && data.scansUsedThisPeriod is number && data.scansUsedThisPeriod >= 0 && data.scansUsedThisPeriod <= 100000
+        && data.status is string && data.status in ['active', 'trial_exhausted', 'pending_provider', 'past_due', 'canceled', 'refunded', 'expired']
+        && data.monthlyScanLimit is int && data.monthlyScanLimit >= 0 && data.monthlyScanLimit <= 100000
+        && data.scansUsedThisPeriod is int && data.scansUsedThisPeriod >= 0 && data.scansUsedThisPeriod <= 100000
         && data.paymentProviderConnected is bool
+        && (!('freeTrialClaimed' in data) || data.freeTrialClaimed is bool)
+        && (!('freeTrialEmailHash' in data) || isValidSha256(data.freeTrialEmailHash))
+        && (!('lastScanId' in data) || isValidId(data.lastScanId))
+        && (!('periodKey' in data) || isValidPeriodKey(data.periodKey))
+        && (!('currentPeriodEnd' in data) || data.currentPeriodEnd == null || (data.currentPeriodEnd is string && data.currentPeriodEnd.size() <= 64))
+        && (!('cancelAtPeriodEnd' in data) || data.cancelAtPeriodEnd is bool)
+        && (!('lastPaymentId' in data) || isValidId(data.lastPaymentId))
         && data.updatedAt is timestamp;
+    }
+
+    function isValidFreeTrialClaim(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidSha256(data.emailHash)
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidFreeTrialEmailClaim(data, emailHash) {
+      return data.keys().hasAll(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && isValidId(data.ownerId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidSha256(data.emailHash) && data.emailHash == emailHash
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidAirtmPayment(data) {
+      return data.keys().hasAll(['ownerId', 'userEmail', 'planId', 'amountUsd', 'receiverEmail', 'transactionId', 'txHash', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'userEmail', 'planId', 'amountUsd', 'receiverEmail', 'transactionId', 'txHash', 'notes', 'status', 'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['pro', 'business']
+        && data.amountUsd is number && ((data.planId == 'pro' && data.amountUsd == 49) || (data.planId == 'business' && data.amountUsd == 249))
+        && data.receiverEmail is string && data.receiverEmail == 'mdniloyparves76@gmail.com'
+        && data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 64 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(data.txHash)
+        && data.notes is string && data.notes.size() <= 400
+        && data.status is string && data.status in ['pending_verification', 'approved', 'rejected', 'refunded']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBillingEvent(data) {
+      return data.keys().hasAll(['eventType', 'ownerId', 'planId', 'amountUsd', 'summary', 'recordedBy', 'createdAt'])
+        && data.keys().hasOnly(['eventType', 'ownerId', 'planId', 'amountUsd', 'paymentId', 'summary', 'recordedBy', 'createdAt'])
+        && data.eventType is string && data.eventType in ['payment_approved', 'payment_rejected', 'payment_refunded', 'subscription_renewed', 'subscription_canceled', 'webhook_processed']
+        && isValidId(data.ownerId)
+        && data.planId is string && data.planId in ['free', 'pro', 'business']
+        && data.amountUsd is number && data.amountUsd >= 0 && data.amountUsd <= 100000
+        && (!('paymentId' in data) || isValidId(data.paymentId))
+        && data.summary is string && data.summary.size() <= 500
+        && data.recordedBy is string && data.recordedBy.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['name', 'ownerUid', 'createdAt'])
+        && data.keys().hasOnly(['name', 'ownerUid', 'createdAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrgMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'addedByUid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'addedByUid', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role is string && data.role in ['owner', 'admin', 'analyst', 'viewer']
+        && isValidId(data.addedByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidApiKeyRecord(data) {
+      return data.keys().hasAll(['ownerId', 'label', 'prefix', 'keyHash', 'scopes', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'label', 'prefix', 'keyHash', 'scopes', 'status', 'expiresAt', 'revokedAt', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.prefix is string && data.prefix.matches('^cg_live_[a-f0-9]{8,12}$')
+        && isValidSha256(data.keyHash)
+        && isValidStringList(data.scopes, 5)
+        && data.status is string && data.status in ['active', 'revoked']
+        && (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp)
+        && (!('revokedAt' in data) || data.revokedAt == null || data.revokedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAirtmTxClaim(data, txHash) {
+      return data.keys().hasAll(['ownerId', 'paymentId', 'transactionId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'paymentId', 'transactionId', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.paymentId)
+        && data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 64 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(txHash)
+        && data.createdAt is timestamp;
     }
 
     function isValidUsageLog(data) {
@@ -218,13 +358,33 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidContactInquiryStatus(val) {
+      return val is string && val in ['new', 'read', 'replied', 'archived', 'spam'];
+    }
+
     function isValidContactInquiry(data) {
-      return data.keys().hasAll(['name', 'email', 'company', 'message', 'createdAt'])
-        && data.keys().hasOnly(['name', 'email', 'company', 'message', 'createdAt'])
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      return data.keys().hasAll(['name', 'email', 'company', 'message', 'status', 'contentHash', 'dedupKey', 'spamScore', 'adminNotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'company', 'message', 'status', 'contentHash', 'dedupKey', 'spamScore', 'adminNotes', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 254 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
         && data.company is string && data.company.size() <= 160
         && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && isValidContactInquiryStatus(data.status)
+        && isValidSha256(data.contentHash)
+        && isValidSha256(data.dedupKey)
+        && data.spamScore is number && data.spamScore >= 0 && data.spamScore <= 100
+        && data.adminNotes is string && data.adminNotes.size() <= 1000
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactDedupLock(data, dedupKey) {
+      return data.keys().hasAll(['inquiryId', 'contentHash', 'createdAt'])
+        && data.keys().hasOnly(['inquiryId', 'contentHash', 'createdAt'])
+        && isValidId(data.inquiryId)
+        && isValidSha256(data.contentHash)
+        && isValidSha256(dedupKey)
         && data.createdAt is timestamp;
     }
 
@@ -252,6 +412,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isSignedIn() && isValidId(userId) && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
+        && (!(request.auth.token.email is string) || incoming().email.lower() == request.auth.token.email.lower())
         && incoming().role == 'user'
         && incoming().plan == 'free'
         && incoming().createdAt == request.time
@@ -270,15 +431,34 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isAdmin();
     }
 
-    // ---------- Scans ----------
+    // ---------- Scans (Atomic Quota Increment + 1:1 lastScanId & Usage Log Binding) ----------
     match /scans/{scanId} {
       allow get: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(scanId)
         && isValidScan(incoming())
         && incoming().ownerId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(scanId) && isAdmin() && isValidScan(incoming());
+        && incoming().createdAt == request.time
+        && (isAdmin() || (
+          exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid))
+          && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.status == 'active'
+          && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.scansUsedThisPeriod
+             < get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.monthlyScanLimit
+          && getAfter(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.scansUsedThisPeriod
+             == get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.scansUsedThisPeriod + 1
+          && getAfter(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.scansUsedThisPeriod
+             <= get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.monthlyScanLimit
+          && getAfter(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.lastScanId == scanId
+          && getAfter(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/usage_logs/$(scanId))
+          && getAfter(/databases/$(database)/documents/usage_logs/$(scanId)).data.ownerId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/usage_logs/$(scanId)).data.resourceId == scanId
+          && getAfter(/databases/$(database)/documents/usage_logs/$(scanId)).data.action == 'scan_executed'
+        ));
+      allow update: if isValidId(scanId) && isAdmin()
+        && isValidScan(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
@@ -290,8 +470,14 @@ service cloud.firestore {
         && isValidDeepfakeResult(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
-      allow update: if isValidId(resultId) && isAdmin() && isValidDeepfakeResult(incoming());
+        && (exists(/databases/$(database)/documents/scans/$(incoming().scanId))
+            || existsAfter(/databases/$(database)/documents/scans/$(incoming().scanId)))
+        && getAfter(/databases/$(database)/documents/scans/$(incoming().scanId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(resultId) && isAdmin()
+        && isValidDeepfakeResult(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(resultId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
@@ -303,8 +489,14 @@ service cloud.firestore {
         && isValidVideoAnalysis(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
-      allow update: if isValidId(analysisId) && isAdmin() && isValidVideoAnalysis(incoming());
+        && (exists(/databases/$(database)/documents/scans/$(incoming().scanId))
+            || existsAfter(/databases/$(database)/documents/scans/$(incoming().scanId)))
+        && getAfter(/databases/$(database)/documents/scans/$(incoming().scanId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(analysisId) && isAdmin()
+        && isValidVideoAnalysis(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(analysisId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
@@ -316,8 +508,14 @@ service cloud.firestore {
         && isValidUrlScan(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
-      allow update: if isValidId(scanId) && isAdmin() && isValidUrlScan(incoming());
+        && (exists(/databases/$(database)/documents/scans/$(incoming().scanId))
+            || existsAfter(/databases/$(database)/documents/scans/$(incoming().scanId)))
+        && getAfter(/databases/$(database)/documents/scans/$(incoming().scanId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(scanId) && isAdmin()
+        && isValidUrlScan(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
@@ -329,8 +527,33 @@ service cloud.firestore {
         && isValidPhishingScan(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/scans/$(incoming().scanId));
-      allow update: if isValidId(scanId) && isAdmin() && isValidPhishingScan(incoming());
+        && (exists(/databases/$(database)/documents/scans/$(incoming().scanId))
+            || existsAfter(/databases/$(database)/documents/scans/$(incoming().scanId)))
+        && getAfter(/databases/$(database)/documents/scans/$(incoming().scanId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(scanId) && isAdmin()
+        && isValidPhishingScan(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Malware Static Analyses (Memory-Only Metadata, Never Binary) ----------
+    match /malware_scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(scanId)
+        && isValidMalwareScan(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (exists(/databases/$(database)/documents/scans/$(incoming().scanId))
+            || existsAfter(/databases/$(database)/documents/scans/$(incoming().scanId)))
+        && getAfter(/databases/$(database)/documents/scans/$(incoming().scanId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(scanId) && isAdmin()
+        && isValidMalwareScan(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
@@ -363,12 +586,19 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(reportId)
         && isValidReport(incoming())
         && incoming().ownerId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming());
+        && incoming().createdAt == request.time
+        && (exists(/databases/$(database)/documents/scans/$(incoming().scanId))
+            || existsAfter(/databases/$(database)/documents/scans/$(incoming().scanId)))
+        && getAfter(/databases/$(database)/documents/scans/$(incoming().scanId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(reportId) && isAdmin()
+        && isValidReport(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // ---------- Subscriptions (No Self-Escalation) ----------
+    // ---------- Subscriptions (One-Time Free Trial + No Self-Escalation) ----------
     match /subscriptions/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
@@ -376,36 +606,65 @@ service cloud.firestore {
         && isValidSubscription(incoming())
         && incoming().ownerId == userId
         && incoming().planId == 'free'
-        && incoming().status == 'active'
-        && incoming().monthlyScanLimit == 25
         && incoming().scansUsedThisPeriod == 0
         && incoming().paymentProviderConnected == false
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          // First-time free trial claim (strictly atomic with UID + email SHA-256 locks)
+          (incoming().status == 'active'
+            && incoming().monthlyScanLimit == 25
+            && incoming().freeTrialClaimed == true
+            && ('freeTrialEmailHash' in incoming())
+            && isOwnEmailHash(incoming().freeTrialEmailHash)
+            && !exists(/databases/$(database)/documents/free_trial_claims/$(userId))
+            && !exists(/databases/$(database)/documents/free_trial_email_claims/$(incoming().freeTrialEmailHash))
+            && existsAfter(/databases/$(database)/documents/free_trial_claims/$(userId))
+            && existsAfter(/databases/$(database)/documents/free_trial_email_claims/$(incoming().freeTrialEmailHash))
+            && getAfter(/databases/$(database)/documents/free_trial_claims/$(userId)).data.emailHash == incoming().freeTrialEmailHash
+            && getAfter(/databases/$(database)/documents/free_trial_email_claims/$(incoming().freeTrialEmailHash)).data.ownerId == userId) ||
+          // Repeat account / email already used free trial -> blocked at 0 scans until Airtm upgrade
+          (incoming().status == 'trial_exhausted'
+            && incoming().monthlyScanLimit == 0
+            && incoming().freeTrialClaimed == false)
+        );
       allow update: if isSignedIn() && isValidId(userId) && isValidSubscription(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
           (isOwner(userId)
+            && existing().status == 'active'
             && incoming().planId == existing().planId
             && incoming().status == existing().status
             && incoming().monthlyScanLimit == existing().monthlyScanLimit
             && incoming().paymentProviderConnected == existing().paymentProviderConnected
+            && (!('periodKey' in existing()) || incoming().periodKey == existing().periodKey)
             && incoming().scansUsedThisPeriod == existing().scansUsedThisPeriod + 1
             && incoming().scansUsedThisPeriod <= existing().monthlyScanLimit
-            && incoming().diff(existing()).affectedKeys().hasOnly(['scansUsedThisPeriod', 'updatedAt']))
+            && ('lastScanId' in incoming())
+            && isValidId(incoming().lastScanId)
+            && !exists(/databases/$(database)/documents/scans/$(incoming().lastScanId))
+            && existsAfter(/databases/$(database)/documents/scans/$(incoming().lastScanId))
+            && getAfter(/databases/$(database)/documents/scans/$(incoming().lastScanId)).data.ownerId == userId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['scansUsedThisPeriod', 'lastScanId', 'updatedAt']))
         );
       allow delete: if isValidId(userId) && isAdmin();
     }
 
-    // ---------- Usage Logs (Append-Only) ----------
+    // ---------- Usage Logs (Append-Only, 1:1 Scan Binding) ----------
     match /usage_logs/{logId} {
       allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(logId)
         && isValidUsageLog(incoming())
         && incoming().ownerId == request.auth.uid
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && (incoming().action != 'scan_executed' || (
+          logId == incoming().resourceId
+          && (exists(/databases/$(database)/documents/scans/$(logId))
+              || existsAfter(/databases/$(database)/documents/scans/$(logId)))
+          && getAfter(/databases/$(database)/documents/scans/$(logId)).data.ownerId == request.auth.uid
+        ));
       allow update: if false;
       allow delete: if isValidId(logId) && isAdmin();
     }
@@ -416,19 +675,57 @@ service cloud.firestore {
       allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(logId)
         && isValidAuditLog(incoming())
-        && incoming().ownerId == request.auth.uid
+        && (isAdmin() || (
+          incoming().ownerId == request.auth.uid
+          && (!(request.auth.token.email is string) || incoming().actorEmail.lower() == request.auth.token.email.lower())
+        ))
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if false;
     }
 
-    // ---------- Public Contact Inquiries (Admin-Only Read) ----------
+    // ---------- Public Contact Inquiries (Atomic Dedup Lock, Admin-Only Read & Triage) ----------
     match /contact_inquiries/{inquiryId} {
       allow create: if isValidId(inquiryId)
         && isValidContactInquiry(incoming())
-        && incoming().createdAt == request.time;
-      allow get, list, delete: if isAdmin();
+        && incoming().status == 'new'
+        && incoming().adminNotes == ''
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/contact_dedup_locks/$(incoming().dedupKey))
+        && existsAfter(/databases/$(database)/documents/contact_dedup_locks/$(incoming().dedupKey))
+        && getAfter(/databases/$(database)/documents/contact_dedup_locks/$(incoming().dedupKey)).data.inquiryId == inquiryId
+        && getAfter(/databases/$(database)/documents/contact_dedup_locks/$(incoming().dedupKey)).data.contentHash == incoming().contentHash;
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow update: if isValidId(inquiryId) && isAdmin()
+        && isValidContactInquiryStatus(incoming().status)
+        && incoming().adminNotes is string && incoming().adminNotes.size() <= 1000
+        && (!('reviewedBy' in incoming()) || (incoming().reviewedBy is string && incoming().reviewedBy.size() <= 254))
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().company == existing().company
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'reviewedBy', 'updatedAt']);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // ---------- Contact Duplicate-Prevention Locks (Zero Public Reads, No PII) ----------
+    match /contact_dedup_locks/{dedupKey} {
+      allow get: if isValidId(dedupKey) && isValidSha256(dedupKey) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(dedupKey) && isValidSha256(dedupKey)
+        && isValidContactDedupLock(incoming(), dedupKey)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/contact_dedup_locks/$(dedupKey))
+        && existsAfter(/databases/$(database)/documents/contact_inquiries/$(incoming().inquiryId))
+        && getAfter(/databases/$(database)/documents/contact_inquiries/$(incoming().inquiryId)).data.dedupKey == dedupKey
+        && getAfter(/databases/$(database)/documents/contact_inquiries/$(incoming().inquiryId)).data.contentHash == incoming().contentHash;
       allow update: if false;
+      allow delete: if isValidId(dedupKey) && isAdmin();
     }
 
     // ---------- Provider Settings (Admin-Only) ----------
@@ -438,6 +735,208 @@ service cloud.firestore {
         && isValidProviderSetting(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(providerId) && isAdmin();
+    }
+
+    // ---------- Immutable One-Time Free Trial Claims (UID) ----------
+    match /free_trial_claims/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && isValidFreeTrialClaim(incoming(), userId)
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(incoming().emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/free_trial_claims/$(userId))
+        && !exists(/databases/$(database)/documents/free_trial_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/free_trial_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/subscriptions/$(userId))
+        && getAfter(/databases/$(database)/documents/free_trial_email_claims/$(incoming().emailHash)).data.ownerId == userId
+        && getAfter(/databases/$(database)/documents/subscriptions/$(userId)).data.freeTrialEmailHash == incoming().emailHash;
+      allow update, delete: if false;
+    }
+
+    // ---------- Immutable One-Time Free Trial Claims (Email SHA-256) ----------
+    match /free_trial_email_claims/{emailHash} {
+      allow get: if isValidId(emailHash) && isValidSha256(emailHash) && isSignedIn() && (
+        isAdmin() ||
+        isOwnEmailHash(emailHash)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(emailHash) && isValidSha256(emailHash)
+        && isValidFreeTrialEmailClaim(incoming(), emailHash)
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/free_trial_email_claims/$(emailHash))
+        && existsAfter(/databases/$(database)/documents/free_trial_claims/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/subscriptions/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/free_trial_claims/$(request.auth.uid)).data.emailHash == emailHash
+        && getAfter(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.freeTrialEmailHash == emailHash;
+      allow update, delete: if false;
+    }
+
+    // ---------- Airtm Payment Submissions (Owner Create/Read, Admin Approve/Reject) ----------
+    match /airtm_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(paymentId)
+        && isValidAirtmPayment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().userEmail == request.auth.token.email.lower()
+        && incoming().status == 'pending_verification'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnTxHash(incoming().transactionId, incoming().txHash)
+        && !exists(/databases/$(database)/documents/airtm_tx_claims/$(incoming().txHash))
+        && existsAfter(/databases/$(database)/documents/airtm_tx_claims/$(incoming().txHash))
+        && getAfter(/databases/$(database)/documents/airtm_tx_claims/$(incoming().txHash)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/airtm_tx_claims/$(incoming().txHash)).data.paymentId == paymentId;
+      allow update: if isValidId(paymentId) && isAdmin()
+        && isValidAirtmPayment(incoming())
+        && (
+          (existing().status == 'pending_verification' && incoming().status in ['approved', 'rejected']) ||
+          (existing().status == 'approved' && incoming().status == 'refunded')
+        )
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().planId == existing().planId
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().receiverEmail == existing().receiverEmail
+        && incoming().transactionId == existing().transactionId
+        && incoming().txHash == existing().txHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- Immutable Billing Lifecycle Events (Admin Only) ----------
+    match /billing_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId) && isAdmin()
+        && isValidBillingEvent(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Organizations & RBAC Membership ----------
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && isSignedIn() && (
+        isAdmin() ||
+        existing().ownerUid == request.auth.uid ||
+        exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(orgId) && isSignedIn()
+        && isValidOrganization(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(orgId) && isSignedIn()
+        && isValidOrganization(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow delete: if isValidId(orgId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /members/{memberUid} {
+        allow get: if isValidId(orgId) && isValidId(memberUid) && isSignedIn() && (
+          isAdmin() ||
+          request.auth.uid == memberUid ||
+          exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        );
+        allow list: if isValidId(orgId) && isSignedIn() && (
+          isAdmin() ||
+          exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        );
+        allow create: if isValidId(orgId) && isValidId(memberUid) && isSignedIn()
+          && isValidOrgMember(incoming())
+          && incoming().uid == memberUid
+          && incoming().createdAt == request.time
+          && (
+            isAdmin() ||
+            (
+              exists(/databases/$(database)/documents/organizations/$(orgId)) &&
+              get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
+            ) ||
+            (
+              exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner'
+            )
+          );
+        allow update: if isValidId(orgId) && isValidId(memberUid) && isSignedIn()
+          && isValidOrgMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && (
+            isAdmin() ||
+            (
+              exists(/databases/$(database)/documents/organizations/$(orgId)) &&
+              get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
+            ) ||
+            (
+              exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner'
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(memberUid) && isSignedIn() && (
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/organizations/$(orgId)) &&
+            get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
+          ) ||
+          (
+            exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner'
+          )
+        );
+      }
+    }
+
+    // ---------- API Key Records (Hash Only, Immutable Key Material) ----------
+    match /api_key_records/{keyId} {
+      allow get: if isValidId(keyId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(keyId) && isSignedIn()
+        && isValidApiKeyRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(keyId) && isSignedIn()
+        && isValidApiKeyRecord(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().keyHash == existing().keyHash
+        && incoming().prefix == existing().prefix
+        && incoming().createdAt == existing().createdAt
+        && existing().status == 'active'
+        && incoming().status == 'revoked'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revokedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- Immutable Airtm Transaction ID Uniqueness Claims ----------
+    match /airtm_tx_claims/{txHash} {
+      allow get: if isValidId(txHash) && isValidSha256(txHash) && isSignedIn() && (
+        isAdmin() ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(txHash) && isValidSha256(txHash)
+        && isValidAirtmTxClaim(incoming(), txHash)
+        && incoming().ownerId == request.auth.uid
+        && isOwnTxHash(incoming().transactionId, txHash)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/airtm_tx_claims/$(txHash))
+        && existsAfter(/databases/$(database)/documents/airtm_payments/$(incoming().paymentId))
+        && getAfter(/databases/$(database)/documents/airtm_payments/$(incoming().paymentId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/airtm_payments/$(incoming().paymentId)).data.txHash == txHash;
+      allow update, delete: if false;
     }
   }
 }

@@ -1,14 +1,18 @@
 import fs from 'fs';
 import path from 'path';
-import type {
-  ImageDetectorLiveStatus,
-  ImageMlAnalysisPayload,
-  IntegrationConfigStatus,
-  IntegrationStatusState,
-  ProviderHealthStatus,
+import {
+  AIRTM_RECEIVER_EMAIL,
+  type ImageDetectorLiveStatus,
+  type ImageMlAnalysisPayload,
+  type IntegrationConfigStatus,
+  type IntegrationStatusState,
+  type ProviderHealthStatus,
 } from '../shared/types.ts';
+import { isBillingWebhookConfigured } from './billing.ts';
+import { getContactEnvConfig } from './contactSecurity.ts';
 import { isGeminiConfigured } from './gemini.ts';
 import { getMlClientConfig, mlServiceClient } from './mlClient.ts';
+import { getThreatIntelProvidersStatus } from './threatIntel.ts';
 
 export interface DeepfakeImageDetectorAdapter {
   readonly connected: boolean;
@@ -65,6 +69,8 @@ export interface PaymentProviderAdapter {
   readonly connected: boolean;
   readonly statusState: IntegrationStatusState;
   readonly providerName: string;
+  readonly receiverEmail: string;
+  readonly verificationMode: 'manual_transaction_id';
   readonly statusMessage: string;
 }
 
@@ -160,27 +166,30 @@ export function getVideoDetectorAdapter(): DeepfakeVideoDetectorAdapter {
 }
 
 export function getThreatIntelAdapter(): ThreatIntelProviderAdapter {
-  const endpoint = (process.env.THREAT_INTEL_PROVIDER_URL || '').trim();
-  const apiKey = (process.env.THREAT_INTEL_API_KEY || '').trim();
-  const hasValidEndpoint = isValidHttpUrl(endpoint);
-  const hasKey = Boolean(apiKey && apiKey !== 'MY_THREAT_INTEL_API_KEY');
-  const connected = hasValidEndpoint && hasKey;
-  const partial = !connected && Boolean(endpoint || apiKey);
+  const status = getThreatIntelProvidersStatus();
+  const rawEndpoint = (process.env.THREAT_INTEL_PROVIDER_URL || '').trim();
+  const rawKey = (process.env.THREAT_INTEL_API_KEY || '').trim();
+  const hasAnyPartial = Boolean(rawEndpoint || rawKey);
+  const connected = status.anyConfigured;
   const statusState: IntegrationStatusState = connected
     ? 'configured'
-    : partial
+    : hasAnyPartial
       ? 'partial'
       : 'not_configured';
+
+  const activeLabels = status.providers.filter((p) => p.configured).map((p) => p.label);
 
   return {
     connected,
     statusState,
-    providerName: connected ? 'Configured External Threat Intel API' : 'Threat Intelligence Adapter (Unconnected)',
+    providerName: connected
+      ? `${activeLabels.join(', ')}`
+      : 'Threat Intelligence Adapter (Unconnected)',
     statusMessage: connected
-      ? 'External threat intelligence provider configured.'
-      : partial
-        ? 'Live threat intelligence disabled: both a valid provider URL and API key are required. No fabricated threat results are generated.'
-        : 'Live threat intelligence is disabled (optional integration not configured). Results reflect static lexical triage only.',
+      ? `${status.configuredCount} live threat intelligence provider(s) configured: ${activeLabels.join(', ')}.`
+      : hasAnyPartial
+        ? 'Live threat intelligence disabled: custom provider requires a valid HTTPS URL and API key. No fabricated results are generated.'
+        : 'Live threat intelligence is disabled (optional API keys not configured). Results reflect static triage only.',
     async lookupUrlReputation() {
       if (!connected) {
         return {
@@ -193,35 +202,26 @@ export function getThreatIntelAdapter(): ThreatIntelProviderAdapter {
       return {
         connected: true,
         verified: false,
-        summary:
-          'External threat intelligence credentials are configured, awaiting provider-specific query mapping. Never fetches submitted URLs directly.',
+        summary: `Connected to ${activeLabels.join(', ')}. Use /api/threat-intel/lookup for cached live lookups.`,
       };
     },
   };
 }
 
 export function getPaymentProviderAdapter(): PaymentProviderAdapter {
-  const secretKey = (process.env.PAYMENT_PROVIDER_SECRET_KEY || '').trim();
-  const webhookSecret = (process.env.PAYMENT_PROVIDER_WEBHOOK_SECRET || '').trim();
-  const hasKey = Boolean(secretKey && secretKey !== 'MY_PAYMENT_SECRET_KEY');
-  const hasWebhook = Boolean(webhookSecret && webhookSecret !== 'MY_WEBHOOK_SECRET');
-  const connected = hasKey && hasWebhook;
-  const partial = !connected && Boolean(hasKey || hasWebhook);
-  const statusState: IntegrationStatusState = connected
-    ? 'configured'
-    : partial
-      ? 'partial'
-      : 'not_configured';
+  const configuredEmail = (process.env.AIRTM_RECEIVER_EMAIL || AIRTM_RECEIVER_EMAIL)
+    .trim()
+    .toLowerCase();
+  const receiverEmail =
+    configuredEmail && configuredEmail.includes('@') ? configuredEmail : AIRTM_RECEIVER_EMAIL;
 
   return {
-    connected,
-    statusState,
-    providerName: connected ? 'Configured Payment Provider' : 'Payment Provider Interface (Disabled)',
-    statusMessage: connected
-      ? 'Payment provider keys configured. Verify webhook handler binding before enabling live billing.'
-      : partial
-        ? 'Billing disabled: both secret key and webhook signing secret are required. No payments are processed or simulated.'
-        : 'Payment functionality is disabled during development (optional keys not configured). No payments are processed or simulated.',
+    connected: true,
+    statusState: 'configured',
+    providerName: 'Airtm',
+    receiverEmail,
+    verificationMode: 'manual_transaction_id',
+    statusMessage: `Airtm active — send payment to ${receiverEmail} and submit your Transaction ID for verification and plan activation.`,
   };
 }
 
@@ -265,11 +265,22 @@ export function getAdminIntegrationStatuses(): IntegrationConfigStatus[] {
     {
       id: 'threat_intel',
       label: 'Live Threat Intelligence',
-      scope: 'External domain/IOC reputation lookups',
-      envVarHint: 'THREAT_INTEL_PROVIDER_URL · THREAT_INTEL_API_KEY',
+      scope: 'External URL, domain, IP, and malware hash reputation lookups',
+      envVarHint: 'VIRUSTOTAL_API_KEY · GOOGLE_SAFE_BROWSING_API_KEY · ABUSEIPDB_API_KEY · URLHAUS_AUTH_KEY · MALWAREBAZAAR_AUTH_KEY',
       status: threatAdapter.statusState,
       required: false,
       details: threatAdapter.statusMessage,
+    },
+    {
+      id: 'billing_webhook',
+      label: 'Billing Webhook Signature Verification',
+      scope: 'HMAC-SHA256 replay-protected payment & renewal webhooks',
+      envVarHint: 'PAYMENT_PROVIDER_WEBHOOK_SECRET (min 16 chars)',
+      status: isBillingWebhookConfigured() ? 'configured' : 'not_configured',
+      required: false,
+      details: isBillingWebhookConfigured()
+        ? 'HMAC-SHA256 verification and replay protection active for /api/billing/webhook.'
+        : 'Unset. /api/billing/webhook fails closed (HTTP 503) until a strong secret is configured; manual Airtm verification remains active.',
     },
     {
       id: 'deepfake_image_ml',
@@ -295,9 +306,9 @@ export function getAdminIntegrationStatuses(): IntegrationConfigStatus[] {
     },
     {
       id: 'payment_provider',
-      label: 'Payment Processing',
-      scope: 'Pro and Business plan billing & upgrades',
-      envVarHint: 'PAYMENT_PROVIDER_SECRET_KEY · PAYMENT_PROVIDER_WEBHOOK_SECRET',
+      label: 'Airtm Payment Gateway',
+      scope: 'Pro & Business upgrades via Airtm Transaction ID verification',
+      envVarHint: 'AIRTM_RECEIVER_EMAIL (manual verification)',
       status: paymentAdapter.statusState,
       required: false,
       details: paymentAdapter.statusMessage,
@@ -324,5 +335,42 @@ export function getAdminIntegrationStatuses(): IntegrationConfigStatus[] {
         ? 'Server-side admin allowlist is configured. Values are never sent to clients.'
         : 'Using default verified operator rule only. Optional ADMIN_EMAILS env var is unset.',
     },
+    (() => {
+      const contactCfg = getContactEnvConfig();
+      const partialTurnstile =
+        !contactCfg.turnstileEnabled &&
+        Boolean(contactCfg.turnstileSiteKey || contactCfg.turnstileSecretKey);
+      return {
+        id: 'contact_turnstile',
+        label: 'Contact Bot Protection (Turnstile / App Check)',
+        scope: 'Public contact form anti-bot & spam prevention',
+        envVarHint: 'TURNSTILE_SITE_KEY · TURNSTILE_SECRET_KEY · FIREBASE_APP_CHECK_ENABLED',
+        status: contactCfg.turnstileEnabled || contactCfg.appCheckEnabled
+          ? 'configured'
+          : partialTurnstile
+            ? 'partial'
+            : 'not_configured',
+        required: false,
+        details: contactCfg.turnstileEnabled
+          ? 'Cloudflare Turnstile active with server-side verification, honeypot, timing, and duplicate checks.'
+          : contactCfg.appCheckEnabled
+            ? 'Firebase App Check verification active alongside honeypot, timing, and duplicate checks.'
+            : 'Using server-signed challenge tokens, honeypot, rate limits, and duplicate locks. Add Turnstile keys for full CAPTCHA verification.',
+      };
+    })(),
+    (() => {
+      const contactCfg = getContactEnvConfig();
+      return {
+        id: 'contact_notifications',
+        label: 'Contact Email Notifications',
+        scope: 'Dispatched strictly after successful Firestore storage',
+        envVarHint: 'RESEND_API_KEY · CONTACT_WEBHOOK_URL · CONTACT_NOTIFICATION_TO',
+        status: contactCfg.notificationConfigured ? 'configured' : 'not_configured',
+        required: false,
+        details: contactCfg.notificationConfigured
+          ? `Notifications dispatch after confirmed Firestore write to ${contactCfg.notificationTo}.`
+          : 'Messages are saved to the Admin Inbox; configure RESEND_API_KEY or CONTACT_WEBHOOK_URL to send email alerts.',
+      };
+    })(),
   ];
 }

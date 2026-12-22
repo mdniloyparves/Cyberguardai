@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-server
+.git
+.env
+.env.*
+!.env.example
+.aistudio
+tests
+coverage
+*.log
+ml-service/.venv
+ml-service/__pycache__

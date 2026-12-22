@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Bar,
   BarChart,
@@ -12,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { ArrowRight, Film, Image as ImageIcon, Link2, MailWarning } from 'lucide-react';
+import { GlobalThreatMap } from '../components/GlobalThreatMap';
 import { engineStatusLabel, RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
 import { formatTimestamp, listUserScans, type ScanDoc } from '../services/firestoreService';
@@ -137,35 +139,31 @@ export function DashboardOverview({ onNavigate }: { onNavigate: (route: Dashboar
 
       {/* KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-5">
-          <p className="text-xs text-slate-400">Total Scans</p>
-          <p className="text-3xl font-semibold text-white font-mono tabular-nums mt-2">
-            {loading ? '—' : metrics.total}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">Recorded in your workspace</p>
-        </div>
-        <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-5">
-          <p className="text-xs text-slate-400">Deepfake Analyses</p>
-          <p className="text-3xl font-semibold text-white font-mono tabular-nums mt-2">
-            {loading ? '—' : metrics.deepfakes}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">Image &amp; video submissions</p>
-        </div>
-        <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-5">
-          <p className="text-xs text-slate-400">Security Alerts</p>
-          <p className="text-3xl font-semibold text-white font-mono tabular-nums mt-2">
-            {loading ? '—' : metrics.alerts}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">High or critical risk level</p>
-        </div>
-        <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-5">
-          <p className="text-xs text-slate-400">Phishing Detections</p>
-          <p className="text-3xl font-semibold text-white font-mono tabular-nums mt-2">
-            {loading ? '—' : metrics.phishing}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">Email, SMS &amp; message scans</p>
-        </div>
+        {[
+          { label: 'Total Scans', value: metrics.total, sub: 'Recorded in your workspace' },
+          { label: 'Deepfake Analyses', value: metrics.deepfakes, sub: 'Image & video submissions' },
+          { label: 'Security Alerts', value: metrics.alerts, sub: 'High or critical risk level' },
+          { label: 'Phishing Detections', value: metrics.phishing, sub: 'Email, SMS & message scans' },
+        ].map((kpi, idx) => (
+          <motion.div
+            key={kpi.label}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.34, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-[#0a1222] border border-[#1a2b47] hover:border-blue-500/40 transition-colors rounded-lg p-5"
+          >
+            <p className="text-xs text-slate-400">{kpi.label}</p>
+            <p className="text-3xl font-semibold text-white font-mono tabular-nums mt-2">
+              {loading ? '—' : kpi.value}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">{kpi.sub}</p>
+          </motion.div>
+        ))}
       </div>
+
+      {/* Global Threat Intelligence Map (Simulated Telemetry) */}
+      <GlobalThreatMap onNavigate={onNavigate} />
 
       {/* Charts + Quota */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

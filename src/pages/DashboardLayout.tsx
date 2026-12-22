@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BotMessageSquare,
   FileText,
+  FileWarning,
   Film,
   History,
   Image as ImageIcon,
+  KeyRound,
   LayoutDashboard,
   Link2,
   LogOut,
@@ -12,10 +14,11 @@ import {
   Menu,
   Radar,
   Settings,
-  Shield,
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { LogoReticle } from '../components/MotionGraphics';
 import { useAuth } from '../contexts/AuthContext';
 
 export type DashboardRoute =
@@ -24,11 +27,13 @@ export type DashboardRoute =
   | 'video-detector'
   | 'url-scanner'
   | 'phishing-detector'
+  | 'malware-scanner'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
   | 'reports'
   | 'settings'
+  | 'security'
   | 'admin';
 
 interface DashboardLayoutProps {
@@ -44,11 +49,13 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   'video-detector': 'Deepfake Video Detector',
   'url-scanner': 'URL Security Scanner',
   'phishing-detector': 'Phishing Detector',
+  'malware-scanner': 'Malware Static Analysis',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
   reports: 'Reports & Export',
   settings: 'Profile & Subscription',
+  security: 'Enterprise Security',
   admin: 'Admin Console',
 };
 
@@ -60,7 +67,37 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
   const { user, profile, subscription, isAdmin, signOut, resendVerificationEmail } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [verifySent, setVerifySent] = useState(false);
+  const [verifyStatus, setVerifyStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [verifyCooldown, setVerifyCooldown] = useState(0);
+
+  useEffect(() => {
+    if (verifyCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setVerifyCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [verifyCooldown]);
+
+  const handleResendVerification = async () => {
+    if (verifyStatus === 'sending' || verifyCooldown > 0) return;
+    setVerifyStatus('sending');
+    setVerifyNotice(null);
+    try {
+      await resendVerificationEmail();
+      setVerifyStatus('sent');
+      setVerifyNotice('Verification email sent. Check your inbox and spam folder.');
+      setVerifyCooldown(60);
+    } catch (err) {
+      setVerifyStatus('error');
+      setVerifyNotice(
+        err instanceof Error
+          ? err.message
+          : 'Unable to send verification email right now. Please try again later.',
+      );
+      setVerifyCooldown(60);
+    }
+  };
 
   const navGroups: Array<{
     label: string;
@@ -77,6 +114,7 @@ export function DashboardLayout({
         { id: 'video-detector', label: 'Video Detector', icon: Film },
         { id: 'url-scanner', label: 'URL Scanner', icon: Link2 },
         { id: 'phishing-detector', label: 'Phishing Detector', icon: MailWarning },
+        { id: 'malware-scanner', label: 'Malware Scanner', icon: FileWarning },
       ],
     },
     {
@@ -92,6 +130,7 @@ export function DashboardLayout({
       label: 'Account',
       items: [
         { id: 'settings', label: 'Billing & Profile', icon: Settings },
+        { id: 'security', label: 'Security Center', icon: KeyRound },
         ...(isAdmin ? [{ id: 'admin' as DashboardRoute, label: 'Admin Panel', icon: ShieldCheck }] : []),
       ],
     },
@@ -110,14 +149,23 @@ export function DashboardLayout({
   const sidebarContent = (
     <div className="flex flex-col h-full bg-[#070e1c] border-r border-[#16243d]">
       <div className="h-16 px-5 flex items-center justify-between border-b border-[#16243d] shrink-0">
-        <button
+        <motion.button
           type="button"
           onClick={onExitToPublic}
-          className="flex items-center gap-2.5 text-base font-semibold text-white cursor-pointer whitespace-nowrap"
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+          className="flex items-center gap-3 text-base font-semibold text-white cursor-pointer whitespace-nowrap"
         >
-          <Shield className="w-5 h-5 text-blue-500 shrink-0" />
+          <LogoReticle>
+            <img
+              src="/assets/aistudio/Cyber_guard_acccc523.jpg"
+              alt="CyberGuard AI logo"
+              className="w-8 h-8 rounded object-cover shrink-0"
+            />
+          </LogoReticle>
           <span>CyberGuard AI</span>
-        </button>
+        </motion.button>
         <button
           type="button"
           aria-label="Close sidebar"
@@ -161,7 +209,11 @@ export function DashboardLayout({
         {subscription && (
           <div className="text-xs text-slate-400 space-y-1.5 px-1">
             <div className="flex items-center justify-between">
-              <span className="capitalize">{subscription.planId} plan</span>
+              <span className={subscription.status === 'trial_exhausted' ? 'text-amber-300 font-medium' : 'capitalize'}>
+                {subscription.status === 'trial_exhausted'
+                  ? 'Trial Exhausted'
+                  : `${subscription.planId} plan`}
+              </span>
               <span className="font-mono tabular-nums text-slate-300">
                 {subscription.scansUsedThisPeriod}/{subscription.monthlyScanLimit}
               </span>
@@ -256,18 +308,40 @@ export function DashboardLayout({
         {user && !user.emailVerified && (
           <div className="bg-amber-950/40 border-b border-amber-800/60 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200 no-print">
             <span>
-              Your email address is not yet verified. Verify your email to unlock full administrative
-              and account security checks.
+              {verifyNotice
+                ? verifyNotice
+                : 'Your email address is not yet verified. Verify your email to unlock full administrative and account security checks.'}
             </span>
             <button
               type="button"
-              onClick={async () => {
-                await resendVerificationEmail();
-                setVerifySent(true);
-              }}
+              disabled={verifyStatus === 'sending' || verifyCooldown > 0}
+              onClick={() => void handleResendVerification()}
+              className="font-medium underline hover:text-white disabled:opacity-60 disabled:no-underline disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+            >
+              {verifyStatus === 'sending'
+                ? 'Sending...'
+                : verifyCooldown > 0
+                  ? verifyStatus === 'sent'
+                    ? `Sent (${verifyCooldown}s)`
+                    : `Retry in ${verifyCooldown}s`
+                  : 'Resend verification email'}
+            </button>
+          </div>
+        )}
+
+        {subscription?.status === 'trial_exhausted' && currentRoute !== 'settings' && (
+          <div className="bg-amber-950/45 border-b border-amber-700/70 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200 no-print">
+            <span>
+              Free trial already used for this user ID or email. Upgrade via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>) to activate a
+              paid plan.
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
               className="font-medium underline hover:text-white cursor-pointer whitespace-nowrap"
             >
-              {verifySent ? 'Verification email sent' : 'Resend verification email'}
+              Go to Billing &amp; Airtm Checkout
             </button>
           </div>
         )}

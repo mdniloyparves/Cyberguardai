@@ -8,10 +8,11 @@ import {
   type IndicatorFinding,
   type RiskLevel,
 } from '../../shared/types';
-import { ForensicScanSweep } from '../components/MotionGraphics';
+import { ModelCalibrationWidget } from '../components/ModelCalibrationWidget';
+import { ForensicScanSweep, ScannerCardEntry } from '../components/MotionGraphics';
 import { RiskLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
-import { createScanRecordAndDetail } from '../services/firestoreService';
+import { assertScanQuotaAvailable, createScanRecordAndDetail } from '../services/firestoreService';
 import type { AssistantExplainPayload } from './ScanHistoryPage';
 
 interface ImageScanResponse {
@@ -160,6 +161,7 @@ export function DeepfakeImagePage({ onExplainInAssistant }: DeepfakeImagePagePro
     setAnalysisStage('Uploading image securely...');
 
     try {
+      await assertScanQuotaAvailable(user.uid);
       const token = await getIdToken();
       const formData = new FormData();
       formData.append('image', file);
@@ -280,7 +282,10 @@ export function DeepfakeImagePage({ onExplainInAssistant }: DeepfakeImagePagePro
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-5">
+        <ScannerCardEntry
+          active={loading}
+          className="lg:col-span-5 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-5"
+        >
           <label
             htmlFor="image-upload"
             onDragOver={(e) => {
@@ -347,7 +352,7 @@ export function DeepfakeImagePage({ onExplainInAssistant }: DeepfakeImagePagePro
           >
             {loading ? 'Analyzing Image...' : 'Run Forensic Inspection'}
           </button>
-        </div>
+        </ScannerCardEntry>
 
         <div className="lg:col-span-7 bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6">
           {!result ? (
@@ -376,7 +381,7 @@ export function DeepfakeImagePage({ onExplainInAssistant }: DeepfakeImagePagePro
                       onClick={() =>
                         onExplainInAssistant({
                           title: `Image Forensics — ${result.fileName}`,
-                          context: `Scan Type: Deepfake Image Detector\nFile: ${result.fileName} (${result.mimeType}, ${(result.fileSize / 1024).toFixed(1)} KB)\nSHA-256: ${result.sha256}\nDetector Status: ${result.detectorStatus}\nModel Version: ${result.modelVersion || 'none'}\nConfidence Score: ${result.confidenceScore !== null ? result.confidenceScore : 'null (unavailable)'}\nML Status: ${result.mlStatusMessage}\nPreliminary Gemini Visual Notes: ${result.preliminaryObservations}`,
+                          context: `Scan Type: Deepfake Image Detector\nFile: ${result.fileName} (${result.mimeType}, ${((result.fileSize || 0) / 1024).toFixed(1)} KB)\nSHA-256: ${result.sha256}\nDetector Status: ${result.detectorStatus || 'not_configured'}\nModel Version: ${result.modelVersion || 'none'}\nConfidence Score: ${typeof result.confidenceScore === 'number' && Number.isFinite(result.confidenceScore) ? result.confidenceScore : 'null (unavailable)'}\nML Status: ${result.mlStatusMessage}\nPreliminary Gemini Visual Notes: ${result.preliminaryObservations}`,
                         })
                       }
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#0f1a2e] hover:bg-[#16243d] border border-[#243859] text-blue-300 rounded-md whitespace-nowrap cursor-pointer"
@@ -427,7 +432,8 @@ export function DeepfakeImagePage({ onExplainInAssistant }: DeepfakeImagePagePro
                   <div className="bg-[#050a14] border border-[#16243d] rounded px-3 py-2">
                     <span className="text-slate-500 block">confidence_score</span>
                     <span className="font-mono text-slate-200">
-                      {result.confidenceScore !== null
+                      {typeof result.confidenceScore === 'number' &&
+                      Number.isFinite(result.confidenceScore)
                         ? result.confidenceScore.toFixed(4)
                         : 'null (unavailable)'}
                     </span>
@@ -586,6 +592,25 @@ export function DeepfakeImagePage({ onExplainInAssistant }: DeepfakeImagePagePro
           )}
         </div>
       </div>
+
+      <ModelCalibrationWidget
+        modality="image"
+        liveImageStatus={liveStatus}
+        latestInference={
+          result
+            ? {
+                executed: Boolean(result.mlAnalysis?.model_inference?.executed),
+                rawLogit: result.mlAnalysis?.model_inference?.raw_logit ?? null,
+                calibratedProbability:
+                  result.mlAnalysis?.model_inference?.calibrated_probability ?? null,
+                calibrationMethod: result.mlAnalysis?.model_inference?.calibration_method ?? null,
+                thresholdNote: result.mlAnalysis?.model_inference?.threshold_note ?? null,
+                confidenceScore: result.confidenceScore,
+                modelVersion: result.modelVersion,
+              }
+            : null
+        }
+      />
     </div>
   );
 }

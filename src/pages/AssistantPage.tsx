@@ -101,12 +101,22 @@ export function AssistantPage({
         },
         body: JSON.stringify({ messages: nextMessages.slice(-20) }),
       });
-      const data = await res.json();
+      const data = (await res.json().catch(() => ({}))) as {
+        reply?: string;
+        error?: string;
+        details?: string;
+      };
       if (!res.ok) {
+        console.error('CyberGuard AI Assistant error:', {
+          status: res.status,
+          error: data.error,
+          details: data.details,
+        });
         throw new Error(data.error || 'Assistant request failed.');
       }
       setMessages((prev) => [...prev, { role: 'assistant', content: String(data.reply || '') }]);
     } catch (err) {
+      console.error('CyberGuard AI Assistant request failed:', err);
       setError(err instanceof Error ? err.message : 'Unable to reach assistant.');
     } finally {
       setLoading(false);

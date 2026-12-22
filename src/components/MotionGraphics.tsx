@@ -188,3 +188,115 @@ export function MotionCard({
     </motion.div>
   );
 }
+
+/** Subtle Framer Motion entry + pulsing scanner reticle ring framing a brand logo mark. */
+export function LogoReticle({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.span
+      initial={{ opacity: 0, scale: 0.88 }}
+      animate={{ opacity: 1, scale: 1 }}
+      whileHover={{ scale: 1.05 }}
+      transition={{ duration: 0.42, ease: EASE_OUT_EXPO }}
+      className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
+    >
+      <motion.svg
+        aria-hidden="true"
+        viewBox="0 0 40 40"
+        initial={{ opacity: 0.35, scale: 1 }}
+        animate={{ opacity: [0.35, 0.9, 0.35], scale: [1, 1.08, 1] }}
+        transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)]"
+      >
+        <path d="M 2 10 L 2 2 L 10 2" fill="none" stroke="rgba(96,165,250,0.85)" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M 30 2 L 38 2 L 38 10" fill="none" stroke="rgba(96,165,250,0.85)" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M 2 30 L 2 38 L 10 38" fill="none" stroke="rgba(96,165,250,0.85)" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M 30 38 L 38 38 L 38 30" fill="none" stroke="rgba(96,165,250,0.85)" strokeWidth="1.5" strokeLinecap="round" />
+      </motion.svg>
+      <span className="relative z-10 inline-flex items-center justify-center">{children}</span>
+    </motion.span>
+  );
+}
+
+/** Pulsing 4-corner SVG scanner reticle overlay for interactive scanner cards. */
+export function ScannerReticle({ active = false }: { active?: boolean }) {
+  return (
+    <motion.svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      initial={{ opacity: 0.32 }}
+      animate={
+        active
+          ? { opacity: [0.55, 1, 0.55], scale: [1, 1.006, 1] }
+          : { opacity: [0.22, 0.52, 0.22], scale: [1, 1, 1] }
+      }
+      transition={{
+        duration: active ? 1.35 : 3.8,
+        repeat: Infinity,
+        ease: 'easeInOut',
+      }}
+      className="pointer-events-none absolute inset-0 w-full h-full z-10"
+    >
+      <path
+        d="M 1 12 L 1 1 L 12 1"
+        fill="none"
+        stroke={active ? 'rgba(56,189,248,0.95)' : 'rgba(96,165,250,0.55)'}
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M 88 1 L 99 1 L 99 12"
+        fill="none"
+        stroke={active ? 'rgba(56,189,248,0.95)' : 'rgba(96,165,250,0.55)'}
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M 1 88 L 1 99 L 12 99"
+        fill="none"
+        stroke={active ? 'rgba(56,189,248,0.95)' : 'rgba(96,165,250,0.55)'}
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M 88 99 L 99 99 L 99 88"
+        fill="none"
+        stroke={active ? 'rgba(56,189,248,0.95)' : 'rgba(96,165,250,0.55)'}
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+    </motion.svg>
+  );
+}
+
+/** Subtle Framer Motion mount entry wrapper for scanner card containers. */
+export function ScannerCardEntry({
+  children,
+  delay = 0,
+  active = false,
+  className = '',
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  active?: boolean;
+  className?: string;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.36, delay, ease: EASE_OUT_EXPO }}
+      className={`relative overflow-hidden ${className}`}
+    >
+      <ScannerReticle active={active} />
+      {children}
+    </motion.div>
+  );
+}
+

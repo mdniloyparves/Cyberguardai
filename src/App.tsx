@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FloatingAssistantWidget } from './components/FloatingAssistantWidget';
+import { LiveDemoModal } from './components/LiveDemoModal';
 import { PageTransition } from './components/MotionGraphics';
 import { PublicLayout, type PublicRoute } from './components/PublicLayout';
+import { SubscriptionCheckoutModal } from './components/SubscriptionCheckoutModal';
+import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
 import { AssistantPage } from './pages/AssistantPage';
@@ -11,6 +15,7 @@ import { DashboardLayout, type DashboardRoute } from './pages/DashboardLayout';
 import { DashboardOverview } from './pages/DashboardOverview';
 import { DeepfakeImagePage } from './pages/DeepfakeImagePage';
 import { DeepfakeVideoPage } from './pages/DeepfakeVideoPage';
+import { MalwareScannerPage } from './pages/MalwareScannerPage';
 import { PhishingDetectorPage } from './pages/PhishingDetectorPage';
 import {
   AboutPage,
@@ -21,8 +26,11 @@ import {
   PrivacyPolicyPage,
   TermsOfServicePage,
 } from './pages/PublicSite';
+import { PromoVideoPage } from './pages/PromoVideoPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ScanHistoryPage, type AssistantExplainPayload } from './pages/ScanHistoryPage';
+import { SecretAdminRoute } from './pages/SecretAdminRoute';
+import { SecurityCenterPage } from './pages/SecurityCenterPage';
 import { SettingsBillingPage } from './pages/SettingsBillingPage';
 import { ThreatCenterPage } from './pages/ThreatCenterPage';
 import { UrlScannerPage } from './pages/UrlScannerPage';
@@ -35,6 +43,23 @@ function AppRouter() {
   const [pendingUrl, setPendingUrl] = useState<string>('');
   const [pendingAssistantContext, setPendingAssistantContext] =
     useState<AssistantExplainPayload | null>(null);
+  const [isSecretAdminPath, setIsSecretAdminPath] = useState(
+    () => typeof window !== 'undefined' && window.location.pathname === '/admin',
+  );
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState<PlanId>('pro');
+  const [demoOpen, setDemoOpen] = useState(false);
+
+  const openCheckout = (plan: PlanId = 'pro') => {
+    setCheckoutPlan(plan);
+    setCheckoutOpen(true);
+  };
+
+  useEffect(() => {
+    const syncPath = () => setIsSecretAdminPath(window.location.pathname === '/admin');
+    window.addEventListener('popstate', syncPath);
+    return () => window.removeEventListener('popstate', syncPath);
+  }, []);
 
   const handleInspectUrl = (url: string) => {
     setPendingUrl(url);
@@ -68,6 +93,20 @@ function AppRouter() {
     );
   }
 
+  // Secret password- or admin-email-protected /admin route (no public navigation links)
+  if (isSecretAdminPath) {
+    return (
+      <SecretAdminRoute
+        onExitToSite={() => {
+          window.history.pushState({}, '', '/');
+          setIsSecretAdminPath(false);
+          setPublicRoute('home');
+          setSurface('public');
+        }}
+      />
+    );
+  }
+
   // Protected dashboard route gate
   if (surface === 'dashboard' && user) {
     return (
@@ -98,6 +137,9 @@ function AppRouter() {
               onExplainInAssistant={handleExplainInAssistant}
             />
           )}
+          {dashboardRoute === 'malware-scanner' && (
+            <MalwareScannerPage onExplainInAssistant={handleExplainInAssistant} />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -110,6 +152,7 @@ function AppRouter() {
           {dashboardRoute === 'threat-center' && <ThreatCenterPage />}
           {dashboardRoute === 'reports' && <ReportsPage />}
           {dashboardRoute === 'settings' && <SettingsBillingPage />}
+          {dashboardRoute === 'security' && <SecurityCenterPage />}
           {dashboardRoute === 'admin' && <AdminPanelPage />}
         </PageTransition>
       </DashboardLayout>
@@ -117,21 +160,48 @@ function AppRouter() {
   }
 
   return (
-    <PublicLayout currentRoute={publicRoute} onNavigate={navigatePublic}>
+    <PublicLayout
+      currentRoute={publicRoute}
+      onNavigate={navigatePublic}
+      onOpenCheckout={() => openCheckout('pro')}
+    >
       <PageTransition transitionKey={`pub-${publicRoute}`}>
-        {publicRoute === 'home' && <HomePage onNavigate={navigatePublic} />}
+        {publicRoute === 'home' && (
+          <HomePage
+            onNavigate={navigatePublic}
+            onOpenCheckout={() => openCheckout('pro')}
+            onOpenDemo={() => setDemoOpen(true)}
+          />
+        )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
-        {publicRoute === 'pricing' && <PricingPage onNavigate={navigatePublic} />}
+        {publicRoute === 'pricing' && (
+          <PricingPage
+            onNavigate={navigatePublic}
+            onOpenCheckout={(planId) => openCheckout(planId)}
+          />
+        )}
         {publicRoute === 'about' && <AboutPage />}
         {publicRoute === 'contact' && <ContactPage />}
         {publicRoute === 'privacy' && <PrivacyPolicyPage />}
         {publicRoute === 'terms' && <TermsOfServicePage />}
+        {publicRoute === 'promo' && <PromoVideoPage onNavigate={navigatePublic} />}
         {(publicRoute === 'login' ||
           publicRoute === 'register' ||
           publicRoute === 'reset-password') && (
           <AuthPage mode={publicRoute} onNavigate={navigatePublic} />
         )}
       </PageTransition>
+      <SubscriptionCheckoutModal
+        open={checkoutOpen}
+        initialPlan={checkoutPlan}
+        onClose={() => setCheckoutOpen(false)}
+        onNavigate={navigatePublic}
+      />
+      <LiveDemoModal
+        open={demoOpen}
+        onClose={() => setDemoOpen(false)}
+        onNavigate={navigatePublic}
+      />
     </PublicLayout>
   );
 }
@@ -142,6 +212,7 @@ export default function App() {
       <ErrorBoundary>
         <AuthProvider>
           <AppRouter />
+          <FloatingAssistantWidget />
         </AuthProvider>
       </ErrorBoundary>
     </MotionConfig>

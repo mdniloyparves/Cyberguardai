@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -35,7 +35,7 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<void>;
   refreshProviderHealth: () => Promise<void>;
-  getIdToken: () => Promise<string | null>;
+  getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -75,6 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [serverIsAdmin, setServerIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const lastVerificationSentAtRef = useRef<number>(0);
 
   const fetchProviderHealth = async () => {
     try {
@@ -138,10 +139,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Admin access is determined strictly by server-side verification or Firestore role record
-  const isAdmin = Boolean(
-    user && user.emailVerified && (serverIsAdmin || profile?.role === 'admin'),
-  );
+  // Admin privileges are derived strictly from verified server-side authorization
+  // (/api/auth/role). Client-side profile.role is display metadata only and never grants admin access.
+  const isAdmin = Boolean(user && user.emailVerified && serverIsAdmin);
 
   const value: AuthContextValue = {
     user,
@@ -197,7 +197,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     resendVerificationEmail: async () => {
       if (!auth.currentUser) return;
-      await sendEmailVerification(auth.currentUser);
+      if (auth.currentUser.emailVerified) return;
+
+      const cooldownMs = 60_000;
+      const elapsed = Date.now() - lastVerificationSentAtRef.current;
+      if (lastVerificationSentAtRef.current > 0 && elapsed < cooldownMs) {
+        const waitSec = Math.ceil((cooldownMs - elapsed) / 1000);
+        throw new Error(
+          `Please wait ${waitSec}s before requesting another verification email. Check your inbox and spam folder.`,
+        );
+      }
+
+      try {
+        await sendEmailVerification(auth.currentUser);
+        lastVerificationSentAtRef.current = Date.now();
+      } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code)
+            : '';
+        if (code === 'auth/too-many-requests') {
+          lastVerificationSentAtRef.current = Date.now();
+          throw new Error(
+            'Too many verification email requests. Please wait a few minutes and check your inbox (including spam).',
+          );
+        }
+        throw new Error(friendlyAuthError(err));
+      }
     },
     signOut: async () => {
       await firebaseSignOut(auth);
@@ -214,9 +240,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     },
     refreshProviderHealth: fetchProviderHealth,
-    getIdToken: async () => {
+    getIdToken: async (forceRefresh = false) => {
       if (!auth.currentUser) return null;
-      return auth.currentUser.getIdToken();
+      return auth.currentUser.getIdToken(forceRefresh);
     },
   };
 

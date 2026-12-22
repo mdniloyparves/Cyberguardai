@@ -23,7 +23,7 @@
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "scanType": { "type": "string", "enum": ["deepfake_image", "deepfake_video", "url_scan", "phishing_scan"] },
+        "scanType": { "type": "string", "enum": ["deepfake_image", "deepfake_video", "url_scan", "phishing_scan", "malware_scan"] },
         "targetLabel": { "type": "string", "minLength": 1, "maxLength": 240 },
         "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
         "engineStatus": { "type": "string", "enum": ["completed", "preliminary_only", "detector_unavailable"] },
@@ -42,10 +42,12 @@
         "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
         "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
-        "fileSize": { "type": "number" },
+        "fileSize": { "type": "number", "minimum": 1, "maximum": 10485760 },
         "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
         "mlDetectorConnected": { "type": "boolean" },
         "mlStatusMessage": { "type": "string", "maxLength": 400 },
+        "detectorStatus": { "type": "string", "enum": ["not_configured", "ready", "checkpoint_error", "inference_error", "unreachable"] },
+        "modelVersion": { "type": "string", "maxLength": 120 },
         "preliminaryObservations": { "type": "string", "maxLength": 4000 },
         "visualIndicators": { "type": "array" },
         "limitations": { "type": "string", "maxLength": 1200 },
@@ -63,7 +65,7 @@
         "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
         "mimeType": { "type": "string", "enum": ["video/mp4", "video/webm", "video/quicktime"] },
-        "fileSize": { "type": "number" },
+        "fileSize": { "type": "number", "minimum": 1, "maximum": 52428800 },
         "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
         "durationSeconds": { "type": "number" },
         "width": { "type": "number" },
@@ -138,7 +140,7 @@
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "reportType": { "type": "string", "enum": ["deepfake_image", "deepfake_video", "url_scan", "phishing_scan"] },
+        "reportType": { "type": "string", "enum": ["deepfake_image", "deepfake_video", "url_scan", "phishing_scan", "malware_scan"] },
         "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
         "executiveSummary": { "type": "string", "maxLength": 2000 },
@@ -151,18 +153,82 @@
     },
     "SubscriptionRecord": {
       "title": "SubscriptionRecord",
-      "description": "User subscription plan and monthly usage quota state (plan changes restricted to admin/payment webhook).",
+      "description": "User subscription plan, one-time free trial flag, lifecycle dates, and monthly usage quota state.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "planId": { "type": "string", "enum": ["free", "pro", "business"] },
-        "status": { "type": "string", "enum": ["active", "pending_provider", "canceled"] },
-        "monthlyScanLimit": { "type": "number" },
-        "scansUsedThisPeriod": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "trial_exhausted", "pending_provider", "past_due", "canceled", "refunded", "expired"] },
+        "monthlyScanLimit": { "type": "integer" },
+        "scansUsedThisPeriod": { "type": "integer" },
         "paymentProviderConnected": { "type": "boolean" },
+        "freeTrialClaimed": { "type": "boolean" },
+        "freeTrialEmailHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "lastScanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodKey": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        "currentPeriodEnd": { "type": "string", "maxLength": 64 },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "lastPaymentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "planId", "status", "monthlyScanLimit", "scansUsedThisPeriod", "paymentProviderConnected", "updatedAt"]
+    },
+    "FreeTrialClaim": {
+      "title": "FreeTrialClaim",
+      "description": "Immutable per-UID lock preventing a user account from claiming more than one free trial.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "emailHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "emailHash", "claimedAt"]
+    },
+    "FreeTrialEmailClaim": {
+      "title": "FreeTrialEmailClaim",
+      "description": "Immutable per-email SHA-256 lock preventing repeat free trials across recreated accounts sharing an email address.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "emailHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "emailHash", "claimedAt"]
+    },
+    "AirtmPayment": {
+      "title": "AirtmPayment",
+      "description": "User-submitted Airtm payment verification request awaiting administrator review and plan activation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["pro", "business"] },
+        "amountUsd": { "type": "number" },
+        "receiverEmail": { "type": "string", "enum": ["mdniloyparves76@gmail.com"] },
+        "transactionId": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "txHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected", "refunded"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "planId", "amountUsd", "receiverEmail", "transactionId", "txHash", "notes", "status", "createdAt", "updatedAt"]
+    },
+    "AirtmTxClaim": {
+      "title": "AirtmTxClaim",
+      "description": "Immutable uniqueness lock preventing replay or duplicate submission of an Airtm Transaction ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paymentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transactionId": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "paymentId", "transactionId", "createdAt"]
     },
     "UsageLog": {
       "title": "UsageLog",
@@ -193,16 +259,34 @@
     },
     "ContactInquiry": {
       "title": "ContactInquiry",
-      "description": "Public contact form submission readable only by administrators.",
+      "description": "Public contact form submission readable and manageable only by verified administrators.",
       "type": "object",
       "properties": {
-        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
         "email": { "type": "string", "format": "email", "maxLength": 254 },
         "company": { "type": "string", "maxLength": 160 },
         "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "read", "replied", "archived", "spam"] },
+        "contentHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "dedupKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "spamScore": { "type": "number" },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "company", "message", "status", "contentHash", "dedupKey", "spamScore", "adminNotes", "createdAt", "updatedAt"]
+    },
+    "ContactDedupLock": {
+      "title": "ContactDedupLock",
+      "description": "Immutable daily duplicate-prevention lock (no PII stored) created atomically with a ContactInquiry.",
+      "type": "object",
+      "properties": {
+        "inquiryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "email", "company", "message", "createdAt"]
+      "required": ["inquiryId", "contentHash", "createdAt"]
     },
     "ProviderSetting": {
       "title": "ProviderSetting",
@@ -217,6 +301,86 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["providerKey", "displayName", "enabled", "endpointConfigured", "notes", "updatedAt"]
+    },
+    "MalwareScan": {
+      "title": "MalwareScan",
+      "description": "Memory-only static malware triage metadata (hashes, format, entropy, indicators). Never stores executable binaries.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "detectedFileType": { "type": "string", "maxLength": 120 },
+        "extensionMismatch": { "type": "boolean" },
+        "fileSize": { "type": "number", "minimum": 1, "maximum": 15728640 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "entropy": { "type": "number" },
+        "highEntropyPacked": { "type": "boolean" },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical", "inconclusive"] },
+        "engineProvenance": { "type": "string", "enum": ["validated_ml", "deterministic_static", "live_threat_intel", "ai_preliminary", "demo_static", "not_connected"] },
+        "indicators": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "limitations": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanId", "fileName", "detectedFileType", "extensionMismatch", "fileSize", "sha256", "entropy", "highEntropyPacked", "riskLevel", "engineProvenance", "indicators", "recommendations", "limitations", "createdAt"]
+    },
+    "BillingEvent": {
+      "title": "BillingEvent",
+      "description": "Immutable admin-recorded billing lifecycle event (approvals, rejections, refunds, renewals, cancellations).",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["payment_approved", "payment_rejected", "payment_refunded", "subscription_renewed", "subscription_canceled", "webhook_processed"] },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["free", "pro", "business"] },
+        "amountUsd": { "type": "number" },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "recordedBy": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "ownerId", "planId", "amountUsd", "summary", "recordedBy", "createdAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Enterprise workspace organization root record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerUid", "createdAt"]
+    },
+    "OrgMember": {
+      "title": "OrgMember",
+      "description": "RBAC membership record scoped to an organization.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["owner", "admin", "analyst", "viewer"] },
+        "addedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "addedByUid", "createdAt"]
+    },
+    "ApiKeyRecord": {
+      "title": "ApiKeyRecord",
+      "description": "Metadata record for a scoped API key storing only SHA-256 key hash (never plaintext).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 80 },
+        "prefix": { "type": "string", "pattern": "^cg_live_[a-f0-9]{8,12}$" },
+        "keyHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "scopes": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "revokedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "prefix", "keyHash", "scopes", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -226,12 +390,22 @@
     "/video_analyses/{analysisId}": { "schema": "VideoAnalysis", "description": "Video metadata and external detector integration status." },
     "/url_scans/{scanId}": { "schema": "UrlScan", "description": "Static URL syntax and heuristic triage records." },
     "/phishing_scans/{scanId}": { "schema": "PhishingScan", "description": "AI-assisted email, SMS, and message phishing analyses." },
+    "/malware_scans/{scanId}": { "schema": "MalwareScan", "description": "Memory-only static malware triage records." },
     "/threat_indicators/{indicatorId}": { "schema": "ThreatIndicator", "description": "IOC management entries per user or labeled sample entries." },
     "/reports/{reportId}": { "schema": "SecurityReport", "description": "Structured exportable security reports." },
     "/subscriptions/{userId}": { "schema": "SubscriptionRecord", "description": "Subscription tier and monthly scan usage limits." },
     "/usage_logs/{logId}": { "schema": "UsageLog", "description": "Append-only scan and assistant usage events." },
     "/audit_logs/{logId}": { "schema": "AuditLog", "description": "Immutable security and administrative audit logs." },
-    "/contact_inquiries/{inquiryId}": { "schema": "ContactInquiry", "description": "Public contact submissions readable by admin only." },
-    "/provider_settings/{providerId}": { "schema": "ProviderSetting", "description": "Admin-managed threat intel and detector integration metadata." }
+    "/contact_inquiries/{inquiryId}": { "schema": "ContactInquiry", "description": "Public contact submissions readable and manageable by admin only." },
+    "/contact_dedup_locks/{dedupKey}": { "schema": "ContactDedupLock", "description": "Daily duplicate-prevention lock with no PII, created atomically with contact_inquiries." },
+    "/provider_settings/{providerId}": { "schema": "ProviderSetting", "description": "Admin-managed threat intel and detector integration metadata." },
+    "/free_trial_claims/{userId}": { "schema": "FreeTrialClaim", "description": "Immutable per-UID one-time free trial lock." },
+    "/free_trial_email_claims/{emailHash}": { "schema": "FreeTrialEmailClaim", "description": "Immutable per-email SHA-256 one-time free trial lock." },
+    "/airtm_payments/{paymentId}": { "schema": "AirtmPayment", "description": "Airtm payment Transaction ID submissions awaiting admin verification." },
+    "/airtm_tx_claims/{txHash}": { "schema": "AirtmTxClaim", "description": "Immutable Airtm Transaction ID uniqueness lock against replays." },
+    "/billing_events/{eventId}": { "schema": "BillingEvent", "description": "Immutable admin-only billing lifecycle ledger." },
+    "/organizations/{orgId}": { "schema": "Organization", "description": "Enterprise workspace organizations." },
+    "/organizations/{orgId}/members/{memberUid}": { "schema": "OrgMember", "description": "Organization RBAC member records." },
+    "/api_key_records/{keyId}": { "schema": "ApiKeyRecord", "description": "Hashed scoped API key metadata records." }
   }
 }

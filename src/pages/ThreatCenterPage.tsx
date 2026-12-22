@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Database, Plus, Search, Trash2 } from 'lucide-react';
-import type { IndicatorType, ThreatCategory, ThreatSeverity } from '../../shared/types';
+import { Database, Globe, Plus, Search, Trash2 } from 'lucide-react';
+import type {
+  IndicatorType,
+  ThreatCategory,
+  ThreatIntelLookupResponse,
+  ThreatIntelProviderSummary,
+  ThreatSeverity,
+} from '../../shared/types';
 import { RiskLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -13,7 +19,7 @@ import {
 } from '../services/firestoreService';
 
 export function ThreatCenterPage() {
-  const { user, providerHealth } = useAuth();
+  const { user, providerHealth, getIdToken } = useAuth();
   const threatIntelConnected = Boolean(providerHealth?.threatIntelConnected);
   const [indicators, setIndicators] = useState<ThreatIndicatorDoc[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +36,14 @@ export function ThreatCenterPage() {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [loadingSamples, setLoadingSamples] = useState(false);
+
+  // Live Threat Intelligence lookup state
+  const [providersStatus, setProvidersStatus] = useState<ThreatIntelProviderSummary[]>([]);
+  const [lookupInput, setLookupInput] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupResult, setLookupResult] = useState<ThreatIntelLookupResponse | null>(null);
+  const [savingLookupIoc, setSavingLookupIoc] = useState(false);
 
   const loadIndicators = async () => {
     if (!user?.uid) return;
@@ -48,6 +62,80 @@ export function ThreatCenterPage() {
   useEffect(() => {
     void loadIndicators();
   }, [user?.uid]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/threat-intel/providers')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.providers)) {
+          setProvidersStatus(data.providers as ThreatIntelProviderSummary[]);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: UI still shows honest disabled state from providerHealth.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLiveLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lookupInput.trim()) return;
+    setLookupLoading(true);
+    setLookupError(null);
+    setLookupResult(null);
+    try {
+      const token = await getIdToken();
+      const res = await fetch('/api/threat-intel/lookup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ indicator: lookupInput.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Threat intelligence lookup failed.');
+      }
+      setLookupResult(data as ThreatIntelLookupResponse);
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : 'Unable to query threat intelligence.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleSaveLookupAsIoc = async () => {
+    if (!user || !lookupResult || lookupResult.indicatorType === 'invalid') return;
+    setSavingLookupIoc(true);
+    setError(null);
+    try {
+      const derivedSeverity: ThreatSeverity =
+        lookupResult.overallVerdict === 'malicious'
+          ? 'critical'
+          : lookupResult.overallVerdict === 'suspicious'
+            ? 'high'
+            : 'low';
+      await addThreatIndicator({
+        ownerId: user.uid,
+        actorEmail: user.email || '',
+        indicatorType: lookupResult.indicatorType,
+        value: lookupResult.indicator,
+        category: 'other',
+        severity: derivedSeverity,
+        sourceType: lookupResult.liveLookupPerformed ? 'live_provider' : 'user_submitted',
+        notes: lookupResult.summary.slice(0, 1200),
+      });
+      await loadIndicators();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save IOC.');
+    } finally {
+      setSavingLookupIoc(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     return indicators.filter((item) => {
@@ -145,27 +233,141 @@ export function ThreatCenterPage() {
       </div>
 
       {/* Live Feed Status Disclosure */}
-      <div className="bg-[#0a1222] border border-[#1e304d] rounded-lg p-4 flex items-center justify-between gap-4 flex-wrap text-xs">
-        <div className="flex items-center gap-2.5 text-slate-300">
-          <Database className="w-4 h-4 text-blue-400 shrink-0" />
-          <span>
-            Live threat intelligence:{' '}
-            {threatIntelConnected ? (
-              <span className="font-medium text-emerald-400">Configured</span>
-            ) : (
-              <>
-                <span className="font-medium text-amber-300">Disabled (optional)</span>. Set{' '}
-                <span className="font-mono text-slate-200">THREAT_INTEL_PROVIDER_URL</span> and{' '}
-                <span className="font-mono text-slate-200">THREAT_INTEL_API_KEY</span> for live
-                reputation lookups. Sample and user entries are shown below without fabricated data.
-              </>
-            )}
+      <div className="bg-[#0a1222] border border-[#1e304d] rounded-lg p-4 space-y-3 text-xs">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-2.5 text-slate-300">
+            <Database className="w-4 h-4 text-blue-400 shrink-0" />
+            <span>
+              Live threat intelligence:{' '}
+              {threatIntelConnected || providersStatus.some((p) => p.configured) ? (
+                <span className="font-medium text-emerald-400">
+                  {providersStatus.filter((p) => p.configured).length || 1} provider(s) configured
+                </span>
+              ) : (
+                <>
+                  <span className="font-medium text-amber-300">Not configured</span>. Configure
+                  server API keys (VirusTotal, Google Safe Browsing, AbuseIPDB, URLhaus,
+                  MalwareBazaar, or a custom HTTPS feed) to enable live reputation lookups.
+                </>
+              )}
+            </span>
+          </div>
+          <span className="text-slate-500 font-mono tabular-nums">
+            {indicators.filter((i) => i.sourceType === 'sample').length} sample ·{' '}
+            {indicators.filter((i) => i.sourceType === 'user_submitted').length} user ·{' '}
+            {indicators.filter((i) => i.sourceType === 'live_provider').length} live
           </span>
         </div>
-        <span className="text-slate-500 font-mono tabular-nums">
-          {indicators.filter((i) => i.sourceType === 'sample').length} sample ·{' '}
-          {indicators.filter((i) => i.sourceType === 'user_submitted').length} user-submitted
-        </span>
+
+        {providersStatus.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t border-[#16243d]">
+            {providersStatus.map((p) => (
+              <div key={p.id} className="bg-[#050a14] border border-[#16243d] rounded px-2.5 py-2">
+                <p className="text-slate-200 font-medium truncate">{p.label}</p>
+                <p className={`text-[11px] mt-0.5 ${p.configured ? 'text-emerald-400' : 'text-slate-500'}`}>
+                  {p.configured ? 'Ready' : 'Key Unset'}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Live IOC & Domain Reputation Lookup */}
+      <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-4">
+        <div className="flex items-center gap-2 text-white font-semibold">
+          <Globe className="w-4 h-4 text-blue-400" />
+          <h2>Live IOC &amp; Domain Reputation Lookup</h2>
+        </div>
+        <p className="text-xs text-slate-400">
+          Queries only configured, trusted security APIs over HTTPS with bounded caching and SSRF
+          protection (private, loopback, and RFC-reserved targets are blocked).
+        </p>
+        <form onSubmit={handleLiveLookup} className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="text"
+            required
+            maxLength={512}
+            value={lookupInput}
+            onChange={(e) => setLookupInput(e.target.value)}
+            placeholder="Domain, URL, public IP, SHA-256 hash, or email..."
+            className="flex-1 px-3.5 py-2 bg-[#050a14] border border-[#243859] rounded-md text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+          />
+          <button
+            type="submit"
+            disabled={lookupLoading}
+            className="px-5 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-md cursor-pointer whitespace-nowrap"
+          >
+            {lookupLoading ? 'Checking APIs...' : 'Lookup Reputation'}
+          </button>
+        </form>
+
+        {lookupError && (
+          <div className="p-3 bg-red-950/40 border border-red-800/70 rounded-md text-xs text-red-300">
+            {lookupError}
+          </div>
+        )}
+
+        {lookupResult && (
+          <div className="bg-[#050a14] border border-[#1e304d] rounded-md p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#16243d]">
+              <div className="min-w-0">
+                <p className="font-mono text-white break-all">{lookupResult.indicator}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5 capitalize">
+                  Type: {lookupResult.indicatorType} ·{' '}
+                  {lookupResult.liveLookupPerformed ? 'Live API result' : 'Unverified (no live API)'}
+                  {lookupResult.cacheHit ? ' · Cached response' : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <span
+                  className={
+                    lookupResult.overallVerdict === 'malicious'
+                      ? 'font-semibold text-red-400 uppercase'
+                      : lookupResult.overallVerdict === 'suspicious'
+                        ? 'font-semibold text-amber-300 uppercase'
+                        : lookupResult.overallVerdict === 'clean'
+                          ? 'font-semibold text-emerald-400 uppercase'
+                          : 'font-semibold text-slate-400 uppercase'
+                  }
+                >
+                  {lookupResult.overallVerdict}
+                </span>
+                {lookupResult.indicatorType !== 'invalid' && (
+                  <button
+                    type="button"
+                    disabled={savingLookupIoc}
+                    onClick={() => void handleSaveLookupAsIoc()}
+                    className="px-3 py-1.5 bg-[#0f1a2e] hover:bg-[#172846] border border-[#243859] text-blue-300 rounded cursor-pointer disabled:opacity-50"
+                  >
+                    {savingLookupIoc ? 'Saving...' : 'Save to IOC List'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <p className="text-slate-300 leading-relaxed">{lookupResult.summary}</p>
+
+            {lookupResult.providerResults.length > 0 && (
+              <div className="divide-y divide-[#16243d] border border-[#16243d] rounded">
+                {lookupResult.providerResults.map((pr) => (
+                  <div key={pr.provider} className="p-3 flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-0.5 max-w-2xl">
+                      <p className="font-medium text-slate-200">{pr.providerLabel}</p>
+                      <p className="text-slate-400">{pr.summary}</p>
+                    </div>
+                    <span className="font-mono uppercase text-[11px] text-slate-300">
+                      {pr.verdict}
+                      {typeof pr.positives === 'number' && typeof pr.totalEngines === 'number'
+                        ? ` (${pr.positives}/${pr.totalEngines})`
+                        : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {showAddForm && (

@@ -51,6 +51,8 @@ export function scanTypeLabel(scanType: string): string {
       return 'URL Triage';
     case 'phishing_scan':
       return 'Phishing Triage';
+    case 'malware_scan':
+      return 'Malware Static Analysis';
     default:
       return scanType.replace(/_/g, ' ');
   }

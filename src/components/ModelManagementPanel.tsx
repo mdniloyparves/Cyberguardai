@@ -47,8 +47,13 @@ function readinessLabel(state: ReadinessCheckState): { text: string; className: 
   return { text: 'Pending', className: 'text-slate-400' };
 }
 
-export function ModelManagementPanel() {
-  const { getIdToken } = useAuth();
+export function ModelManagementPanel({
+  adminPasscodeToken = null,
+}: {
+  adminPasscodeToken?: string | null;
+} = {}) {
+  const { isAdmin, getIdToken } = useAuth();
+  const resolveToken = async () => (isAdmin ? getIdToken() : adminPasscodeToken);
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<ModelsCatalogResponse | null>(null);
   const [status, setStatus] = useState<ModelsStatusResponse | null>(null);
@@ -68,7 +73,7 @@ export function ModelManagementPanel() {
     setLoading(true);
     setActionMessage(null);
     try {
-      const token = await getIdToken();
+      const token = await resolveToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
       const [catRes, stRes, rdRes] = await Promise.all([
         fetch('/api/admin/models', { headers }),
@@ -103,7 +108,7 @@ export function ModelManagementPanel() {
     setActivatingId(entry.model_id);
     setActionMessage(null);
     try {
-      const token = await getIdToken();
+      const token = await resolveToken();
       const res = await fetch('/api/admin/models/activate', {
         method: 'POST',
         headers: {
@@ -132,7 +137,7 @@ export function ModelManagementPanel() {
     setManifestError(null);
     setManifestResult(null);
     try {
-      const token = await getIdToken();
+      const token = await resolveToken();
       const res = await fetch('/api/admin/models/manifest-template', {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
@@ -158,7 +163,7 @@ export function ModelManagementPanel() {
     }
     setManifestLoading(true);
     try {
-      const token = await getIdToken();
+      const token = await resolveToken();
       const res = await fetch('/api/admin/models/validate-manifest', {
         method: 'POST',
         headers: {
@@ -309,7 +314,7 @@ export function ModelManagementPanel() {
             <div key={metric.label} className="bg-[#050a14] border border-[#16243d] rounded p-3">
               <p className="text-slate-500">{metric.label}</p>
               <p className="font-mono tabular-nums text-slate-200 mt-1">
-                {metric.value !== undefined && metric.value !== null
+                {typeof metric.value === 'number' && Number.isFinite(metric.value)
                   ? metric.value.toFixed(4)
                   : 'N/A'}
               </p>

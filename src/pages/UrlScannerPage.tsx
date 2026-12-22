@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { BotMessageSquare, Link2, ShieldCheck } from 'lucide-react';
-import type { IndicatorFinding, RiskLevel } from '../../shared/types';
+import type {
+  EngineProvenance,
+  IndicatorFinding,
+  RiskLevel,
+  ThreatIntelLookupResponse,
+} from '../../shared/types';
+import { ScannerReticle } from '../components/MotionGraphics';
 import { RiskLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
-import { createScanRecordAndDetail } from '../services/firestoreService';
+import { assertScanQuotaAvailable, createScanRecordAndDetail } from '../services/firestoreService';
 import type { AssistantExplainPayload } from './ScanHistoryPage';
 
 interface UrlScanResponse {
@@ -17,6 +24,8 @@ interface UrlScanResponse {
   riskLevel: RiskLevel;
   indicators: IndicatorFinding[];
   recommendations: string[];
+  threatIntel?: ThreatIntelLookupResponse | null;
+  engineProvenance?: EngineProvenance;
 }
 
 interface UrlScannerPageProps {
@@ -55,6 +64,7 @@ export function UrlScannerPage({
     setSavedNotice(false);
 
     try {
+      await assertScanQuotaAvailable(user.uid);
       const token = await getIdToken();
       const res = await fetch('/api/scan/url', {
         method: 'POST',
@@ -117,10 +127,14 @@ export function UrlScannerPage({
         </p>
       </div>
 
-      <form
+      <motion.form
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
         onSubmit={handleScan}
-        className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-4"
+        className="relative overflow-hidden bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-4"
       >
+        <ScannerReticle active={loading} />
         <label htmlFor="url-input" className="block text-sm font-medium text-slate-200">
           URL or URI to inspect
         </label>
@@ -169,7 +183,7 @@ export function UrlScannerPage({
             {error}
           </div>
         )}
-      </form>
+      </motion.form>
 
       {result ? (
         <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-6 space-y-6">
@@ -217,13 +231,48 @@ export function UrlScannerPage({
 
           <div className="bg-[#070e1c] border border-[#243859] rounded-md p-4 flex items-start gap-3">
             <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-            <div className="space-y-1 text-xs text-slate-300 leading-relaxed">
-              <p>{result.threatProviderStatus}</p>
+            <div className="space-y-1.5 text-xs text-slate-300 leading-relaxed flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p>{result.threatProviderStatus}</p>
+                {result.engineProvenance && (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {result.engineProvenance === 'live_threat_intel'
+                      ? 'Live Threat Intel + Static'
+                      : 'Deterministic Static Only'}
+                  </span>
+                )}
+              </div>
               {!result.verifiedSafe && (
                 <p className="text-amber-300">
                   Not verified safe: static lexical inspection alone cannot prove a destination is
                   benign without live threat intelligence evidence.
                 </p>
+              )}
+              {result.threatIntel && (
+                <div className="pt-2 mt-2 border-t border-[#16243d] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-slate-100">
+                      Live Reputation Verdict:{' '}
+                      <span
+                        className={
+                          result.threatIntel.overallVerdict === 'malicious'
+                            ? 'text-red-400 uppercase'
+                            : result.threatIntel.overallVerdict === 'suspicious'
+                              ? 'text-amber-300 uppercase'
+                              : result.threatIntel.overallVerdict === 'clean'
+                                ? 'text-emerald-400 uppercase'
+                                : 'text-slate-400 uppercase'
+                        }
+                      >
+                        {result.threatIntel.overallVerdict}
+                      </span>
+                    </span>
+                    {result.threatIntel.cacheHit && (
+                      <span className="text-[11px] text-slate-400 font-mono">Cached</span>
+                    )}
+                  </div>
+                  <p className="text-slate-400">{result.threatIntel.summary}</p>
+                </div>
               )}
             </div>
           </div>
