@@ -1,0 +1,305 @@
+import {
+  ArrowRight,
+  BotMessageSquare,
+  Cpu,
+  FileText,
+  FileWarning,
+  Film,
+  Image as ImageIcon,
+  Link2,
+  MailWarning,
+  Radar,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  AGENT_SHIELD_DISCLAIMER,
+  AGENT_SHIELD_PLAN_ORDER,
+  AGENT_SHIELD_PLANS,
+} from '../../shared/agentShield';
+import { SUBSCRIPTION_PLANS, type PlanId } from '../../shared/types';
+import { MotionCard, RevealBlock } from '../components/MotionGraphics';
+import type { PublicRoute } from '../components/PublicLayout';
+import { useAuth } from '../contexts/AuthContext';
+
+interface ProductPageProps {
+  onNavigate: (route: PublicRoute | 'dashboard') => void;
+  onOpenCheckout?: (planId: PlanId) => void;
+  onOpenAgentShield: () => void;
+}
+
+const CORE_MODULES = [
+  {
+    icon: ImageIcon,
+    title: 'Deepfake Image Detector',
+    description:
+      'MIME and magic-byte upload validation, SHA-256 hashing, preliminary visual notes, and modular adapter hooks for external ML detectors.',
+  },
+  {
+    icon: Film,
+    title: 'Deepfake Video Detector',
+    description:
+      'Video format validation with local duration and resolution metadata, ready for external frame and lip-sync verification backends.',
+  },
+  {
+    icon: Link2,
+    title: 'Zero-SSRF URL Scanner',
+    description:
+      'Static inspection for RFC 3986 syntax, punycode labels, userinfo deception, IP literals, and lure patterns without fetching target hosts.',
+  },
+  {
+    icon: MailWarning,
+    title: 'Phishing & Social Engineering',
+    description:
+      'Analyzes email, SMS, and chat content for urgency cues, impersonation indicators, and embedded links without visiting untrusted URLs.',
+  },
+  {
+    icon: FileWarning,
+    title: 'Malware Static Analysis',
+    description:
+      'Evaluates uploaded file hashes, structural attributes, and static risk signals safely without executing untrusted payloads.',
+  },
+  {
+    icon: Radar,
+    title: 'Threat Intelligence & IOCs',
+    description:
+      'Tracks URL reputation, malicious domains, and IOC lookups with clear separation between live API lookups and sample demo entries.',
+  },
+  {
+    icon: BotMessageSquare,
+    title: 'Defensive AI Security Assistant',
+    description:
+      'Scoped exclusively to defensive security guidance, report explanations, hardening checklists, and incident triage support.',
+  },
+  {
+    icon: FileText,
+    title: 'Reports, Audit & Export',
+    description:
+      'Owner-isolated Cloud Firestore scan history, timestamped PDF report exports, and role-gated administrative controls.',
+  },
+];
+
+const AGENT_SHIELD_CAPABILITIES = [
+  'AI agent discovery, inventory, and environment tracking (production, staging, dev)',
+  'Permission scope monitoring and least-privilege risk scoring',
+  'Prompt injection pattern detection across user and system instructions',
+  'Unauthorized tool and API access checks with compound permission validation',
+  'Sensitive data leakage detection and secret/PII redaction',
+  'Threat alerts, incident triage status tracking, PDF/CSV exports, and audit logs',
+];
+
+export function ProductPage({
+  onNavigate,
+  onOpenCheckout,
+  onOpenAgentShield,
+}: ProductPageProps) {
+  const { user } = useAuth();
+  const corePlans = Object.values(SUBSCRIPTION_PLANS);
+
+  return (
+    <div className="max-w-7xl mx-auto px-6 py-16 space-y-20">
+      {/* Page Hero */}
+      <RevealBlock className="max-w-3xl space-y-5">
+        <p className="text-xs font-medium text-blue-400 tracking-wide">Product Suite</p>
+        <h1 className="text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.12]">
+          Two integrated security products. One unified platform.
+        </h1>
+        <p className="text-base text-slate-300 leading-relaxed">
+          CyberGuard AI combines human-facing threat and media verification with{' '}
+          <span className="text-white font-medium">AgentShield AI</span>—our dedicated security
+          console for autonomous AI agents—under shared authentication, isolated Firestore records,
+          and server-enforced quotas.
+        </p>
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => onNavigate(user ? 'dashboard' : 'register')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors cursor-pointer"
+          >
+            <span>{user ? 'Open Console' : 'Start Free Workspace'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAgentShield}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0f1a2e] hover:bg-[#172846] text-slate-100 border border-[#243859] rounded-md transition-colors cursor-pointer"
+          >
+            <Cpu className="w-4 h-4 text-blue-400" />
+            <span>Open AgentShield AI</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('pricing')}
+            className="px-5 py-2.5 text-sm font-medium text-slate-300 hover:text-white border border-[#1e304d] hover:border-slate-500 rounded-md transition-colors cursor-pointer"
+          >
+            Compare Pricing
+          </button>
+        </div>
+      </RevealBlock>
+
+      {/* Product 1: CyberGuard AI Core */}
+      <section className="space-y-8 border-t border-[#16243d] pt-14">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-mono text-blue-400 mb-2">PRODUCT 01</p>
+            <h2 className="text-2xl lg:text-3xl font-semibold text-white tracking-tight">
+              CyberGuard AI Core Suite
+            </h2>
+            <p className="text-sm text-slate-400 mt-2 leading-relaxed">
+              Defensive inspection tools for URLs, phishing messages, suspicious files, deepfake
+              media adapters, and threat intelligence workflows.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('features')}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-400 hover:text-blue-300 cursor-pointer shrink-0"
+          >
+            <span>Explore detailed features</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {CORE_MODULES.map((mod, idx) => {
+            const Icon = mod.icon;
+            return (
+              <MotionCard
+                key={mod.title}
+                delay={idx * 0.03}
+                className="bg-[#0a1222] border border-[#1a2b47] hover:border-blue-500/40 transition-colors rounded-lg p-5 space-y-3"
+              >
+                <Icon className="w-5 h-5 text-blue-400" />
+                <h3 className="text-sm font-semibold text-white">{mod.title}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">{mod.description}</p>
+              </MotionCard>
+            );
+          })}
+        </div>
+
+        <div className="bg-[#070e1c] border border-[#1a2b47] rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-white">Core Platform Plans</p>
+            <p className="text-xs text-slate-400">
+              {corePlans
+                .map((p) => `${p.name}: $${p.monthlyPriceUsd}/mo (${p.monthlyScanLimit} scans)`)
+                .join(' · ')}
+            </p>
+          </div>
+          {onOpenCheckout && (
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('pro')}
+              className="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition-colors cursor-pointer shrink-0"
+            >
+              Subscribe to Core Pro
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Product 2: AgentShield AI */}
+      <section className="space-y-8 border-t border-[#16243d] pt-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-6 space-y-5">
+            <p className="text-xs font-mono text-cyan-400">PRODUCT 02</p>
+            <h2 className="text-2xl lg:text-3xl font-semibold text-white tracking-tight">
+              AgentShield AI
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Built directly inside the CyberGuard AI console to inventory autonomous agents, detect
+              prompt injection and secret leakage, audit tool permissions, and enforce per-tier
+              agent and monthly scan quotas server-side.
+            </p>
+            <ul className="space-y-2.5 text-sm text-slate-300">
+              {AGENT_SHIELD_CAPABILITIES.map((cap) => (
+                <li key={cap} className="flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>{cap}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onOpenAgentShield}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors cursor-pointer"
+              >
+                <span>Launch AgentShield AI</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-slate-400">
+                Includes Simulated Demo mode with no quota usage
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {AGENT_SHIELD_PLAN_ORDER.map((planId) => {
+              const plan = AGENT_SHIELD_PLANS[planId];
+              return (
+                <div
+                  key={plan.id}
+                  className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-base font-semibold text-white">{plan.name}</h3>
+                      <span className="text-lg font-semibold font-mono tabular-nums text-white">
+                        ${plan.monthlyPriceUsd}
+                        <span className="text-xs font-sans font-normal text-slate-400">/mo</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400">{plan.audience}</p>
+                    <p className="text-xs text-slate-200 font-mono tabular-nums pt-2 border-t border-[#16243d]">
+                      {plan.maxAgents} agents · {plan.monthlyScanLimit.toLocaleString()} scans/mo
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenAgentShield}
+                    className="w-full py-2 text-xs font-medium bg-[#0f1a2e] hover:bg-[#172846] text-slate-200 border border-[#243859] rounded-md transition-colors cursor-pointer"
+                  >
+                    Open in Console
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="text-[11px] text-slate-500 leading-relaxed pt-4 border-t border-[#16243d]">
+          {AGENT_SHIELD_DISCLAIMER}
+        </p>
+      </section>
+
+      {/* Bottom CTA */}
+      <section className="bg-[#0a1222] border border-[#1e304d] rounded-lg p-8 md:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="max-w-xl space-y-2">
+          <h2 className="text-2xl font-semibold text-white">
+            Ready to inspect links, media, and AI agents in one workspace?
+          </h2>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            Create a free account to explore both CyberGuard AI and AgentShield AI with persistent
+            history, honest detection boundaries, and clear audit logs.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="px-5 py-2.5 text-sm font-medium text-slate-300 hover:text-white border border-[#243859] rounded-md transition-colors cursor-pointer"
+          >
+            Back to Home
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(user ? 'dashboard' : 'register')}
+            className="px-5 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors cursor-pointer"
+          >
+            {user ? 'Open Console' : 'Create Free Account'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

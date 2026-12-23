@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowRight, Film, Image as ImageIcon, Link2, MailWarning } from 'lucide-react';
+import { ArrowRight, Cpu, Film, Image as ImageIcon, Link2, MailWarning } from 'lucide-react';
 import { GlobalThreatMap } from '../components/GlobalThreatMap';
 import { engineStatusLabel, RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
@@ -160,6 +160,27 @@ export function DashboardOverview({ onNavigate }: { onNavigate: (route: Dashboar
             <p className="text-xs text-slate-500 mt-1">{kpi.sub}</p>
           </motion.div>
         ))}
+      </div>
+
+      {/* AgentShield AI Product Entry */}
+      <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <Cpu className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+          <div>
+            <h2 className="text-sm font-semibold text-white">AgentShield AI — AI Agent Security</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Inventory AI agents, inspect prompt injections, audit tool permissions, detect secret leakage, and manage AgentShield plans (Free to Enterprise).
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('agentshield')}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <span>Open AgentShield AI</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Global Threat Intelligence Map (Simulated Telemetry) */}

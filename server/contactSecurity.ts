@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import dns from 'node:dns';
+import https from 'node:https';
 import net from 'net';
 import { z } from 'zod';
 import {
@@ -124,29 +126,142 @@ export function getContactEnvConfig() {
   };
 }
 
-function isPrivateOrBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+function parseNonCanonicalIpv4(hostname: string): string | null {
+  const host = hostname.trim().toLowerCase();
+  // Pure decimal integer IPv4 (e.g. 2130706433)
+  if (/^\d+$/.test(host)) {
+    const n = Number(host);
+    if (Number.isInteger(n) && n >= 0 && n <= 0xffffffff) {
+      return [
+        (n >>> 24) & 255,
+        (n >>> 16) & 255,
+        (n >>> 8) & 255,
+        n & 255,
+      ].join('.');
+    }
+    return null;
+  }
+  // Pure hex integer IPv4 (e.g. 0x7f000001)
+  if (/^0x[0-9a-f]+$/.test(host)) {
+    const n = Number.parseInt(host, 16);
+    if (Number.isInteger(n) && n >= 0 && n <= 0xffffffff) {
+      return [
+        (n >>> 24) & 255,
+        (n >>> 16) & 255,
+        (n >>> 8) & 255,
+        n & 255,
+      ].join('.');
+    }
+    return null;
+  }
+  // Dotted octal/hex/shortened IPv4 (e.g. 0177.0.0.1, 0x7f.0.0.1, 127.1)
+  if (/^[0-9a-fx]+(?:\.[0-9a-fx]+){1,3}$/.test(host)) {
+    const rawParts = host.split('.');
+    const parsedParts: number[] = [];
+    for (const part of rawParts) {
+      let val: number;
+      if (/^0x[0-9a-f]+$/.test(part)) val = Number.parseInt(part, 16);
+      else if (/^0[0-7]+$/.test(part)) val = Number.parseInt(part, 8);
+      else if (/^\d+$/.test(part)) val = Number.parseInt(part, 10);
+      else return null;
+      if (!Number.isFinite(val) || val < 0) return null;
+      parsedParts.push(val);
+    }
+    if (parsedParts.length === 4) {
+      if (parsedParts.every((p) => p <= 255)) return parsedParts.join('.');
+      return null;
+    }
+    if (parsedParts.length === 3 && parsedParts[0] <= 255 && parsedParts[1] <= 255 && parsedParts[2] <= 0xffff) {
+      return `${parsedParts[0]}.${parsedParts[1]}.${(parsedParts[2] >>> 8) & 255}.${parsedParts[2] & 255}`;
+    }
+    if (parsedParts.length === 2 && parsedParts[0] <= 255 && parsedParts[1] <= 0xffffff) {
+      return `${parsedParts[0]}.${(parsedParts[1] >>> 16) & 255}.${(parsedParts[1] >>> 8) & 255}.${parsedParts[1] & 255}`;
+    }
+  }
+  return null;
+}
+
+function extractEmbeddedIpv4FromIpv6(ip: string): string | null {
+  const lower = ip.toLowerCase();
+  // Dotted form ::ffff:127.0.0.1 or 0:0:0:0:0:ffff:127.0.0.1
+  const dottedMatch = lower.match(/(?:^|:)ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (dottedMatch) return dottedMatch[1];
+  // Hex form ::ffff:7f00:0001 or ::ffff:a9fe:a9fe
+  const hexMatch = lower.match(/(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexMatch) {
+    const hi = Number.parseInt(hexMatch[1], 16);
+    const lo = Number.parseInt(hexMatch[2], 16);
+    return `${(hi >>> 8) & 255}.${hi & 255}.${(lo >>> 8) & 255}.${lo & 255}`;
+  }
+  // NAT64 well-known prefix 64:ff9b::
+  const nat64Dotted = lower.match(/^64:ff9b::(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (nat64Dotted) return nat64Dotted[1];
+  const nat64Hex = lower.match(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (nat64Hex) {
+    const hi = Number.parseInt(nat64Hex[1], 16);
+    const lo = Number.parseInt(nat64Hex[2], 16);
+    return `${(hi >>> 8) & 255}.${hi & 255}.${(lo >>> 8) & 255}.${lo & 255}`;
+  }
+  return null;
+}
+
+export function isBlockedIpAddress(rawIp: string): boolean {
+  const host = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (!host) return true;
+  const canonicalV4 = net.isIP(host) === 4 ? host : parseNonCanonicalIpv4(host);
+  if (canonicalV4 && net.isIP(canonicalV4) === 4) {
+    const parts = canonicalV4.split('.').map(Number);
+    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true; // CGNAT 100.64.0.0/10
+    if (parts[0] === 169 && parts[1] === 254) return true; // Link-local / Cloud metadata
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true; // RFC1918
+    if (parts[0] === 192 && parts[1] === 0 && (parts[2] === 0 || parts[2] === 2)) return true; // IETF/TEST-NET-1
+    if (parts[0] === 192 && parts[1] === 168) return true; // RFC1918
+    if (parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)) return true; // Benchmarking
+    if (parts[0] === 198 && parts[1] === 51 && parts[2] === 100) return true; // TEST-NET-2
+    if (parts[0] === 203 && parts[1] === 0 && parts[2] === 113) return true; // TEST-NET-3
+    if (parts[0] >= 224) return true; // Multicast & Reserved
+    return false;
+  }
+  if (net.isIP(host) === 6) {
+    if (host === '::' || host === '::1') return true;
+    if (host.startsWith('fc') || host.startsWith('fd')) return true; // Unique local fc00::/7
+    if (/^fe[89ab][0-9a-f]?:/.test(host)) return true; // Link-local fe80::/10
+    if (host.startsWith('ff')) return true; // Multicast ff00::/8
+    if (host.startsWith('2001:db8:')) return true; // Documentation
+    if (host.startsWith('::ffff:') || host.includes(':ffff:') || host.startsWith('64:ff9b::')) {
+      const embedded = extractEmbeddedIpv4FromIpv6(host);
+      return embedded ? isBlockedIpAddress(embedded) : true; // Fail closed on unparseable mapped form
+    }
+    // Check 2002::/16 6to4 mapped addresses
+    if (host.startsWith('2002:')) return true;
+    return false;
+  }
+  return false;
+}
+
+export function isPrivateOrBlockedHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host) return true;
   if (
     host === 'localhost' ||
+    host === 'metadata' ||
     host === 'metadata.google.internal' ||
+    host === 'metadata.goog' ||
+    host === 'instance-data' ||
+    host.endsWith('.localhost') ||
     host.endsWith('.local') ||
-    host.endsWith('.internal')
+    host.endsWith('.internal') ||
+    host.endsWith('.invalid')
   ) {
     return true;
   }
-  const ipVersion = net.isIP(host);
-  if (ipVersion === 4) {
-    const parts = host.split('.').map(Number);
-    if (parts[0] === 10 || parts[0] === 127 || parts[0] === 0) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    return false;
+  if (net.isIP(host) !== 0) {
+    return isBlockedIpAddress(host);
   }
-  if (ipVersion === 6) {
-    if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) {
-      return true;
-    }
+  const nonCanonical = parseNonCanonicalIpv4(host);
+  if (nonCanonical) {
+    return isBlockedIpAddress(nonCanonical);
   }
   return false;
 }
@@ -156,11 +271,106 @@ export function isValidSafeWebhookUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
     if (isPrivateOrBlockedHost(parsed.hostname)) return false;
     return true;
   } catch {
     return false;
   }
+}
+
+export async function validateWebhookDestinationWithDns(
+  raw: string,
+  lookupFn: (
+    hostname: string,
+    options: { all: true; verbatim: true },
+  ) => Promise<Array<{ address: string; family: number }>> = dns.promises.lookup,
+): Promise<{ ok: true; url: URL; pinnedAddress: string; pinnedFamily: 4 | 6 } | { ok: false; reason: string }> {
+  if (!isValidSafeWebhookUrl(raw)) {
+    return { ok: false, reason: 'Webhook URL failed HTTPS/host safety validation.' };
+  }
+  const url = new URL(raw);
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  const ipVer = net.isIP(host);
+  if (ipVer === 4 || ipVer === 6) {
+    if (isBlockedIpAddress(host)) {
+      return { ok: false, reason: 'Webhook IP address is blocked.' };
+    }
+    return { ok: true, url, pinnedAddress: host, pinnedFamily: ipVer };
+  }
+  try {
+    const records = await lookupFn(host, { all: true, verbatim: true });
+    if (!Array.isArray(records) || records.length === 0) {
+      return { ok: false, reason: 'Webhook hostname did not resolve.' };
+    }
+    for (const rec of records) {
+      if (isBlockedIpAddress(rec.address)) {
+        return { ok: false, reason: `Webhook hostname resolved to a blocked IP range.` };
+      }
+    }
+    const primary = records[0];
+    return {
+      ok: true,
+      url,
+      pinnedAddress: primary.address,
+      pinnedFamily: primary.family === 6 ? 6 : 4,
+    };
+  } catch {
+    return { ok: false, reason: 'Webhook DNS resolution failed.' };
+  }
+}
+
+/**
+ * Posts JSON to an HTTPS webhook with DNS validation and pinned socket lookup
+ * to prevent DNS rebinding (TOCTOU) and blocks all HTTP redirects (3xx).
+ */
+export async function safePinnedWebhookPost(params: {
+  rawUrl: string;
+  body: Record<string, unknown>;
+  timeoutMs?: number;
+}): Promise<{ ok: boolean; status: number }> {
+  const checked = await validateWebhookDestinationWithDns(params.rawUrl);
+  if (!checked.ok) {
+    throw new Error(checked.reason);
+  }
+  const payload = JSON.stringify(params.body);
+  const timeoutMs = params.timeoutMs ?? 8000;
+
+  return await new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        protocol: 'https:',
+        hostname: checked.url.hostname.replace(/^\[|\]$/g, ''),
+        port: checked.url.port ? Number(checked.url.port) : 443,
+        path: `${checked.url.pathname}${checked.url.search}`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+        // Pin DNS resolution to the exact pre-validated IP address
+        lookup: (_hostname, _opts, cb) => {
+          cb(null, checked.pinnedAddress, checked.pinnedFamily);
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        res.resume();
+        if (status >= 300 && status < 400) {
+          reject(new Error('Webhook redirect blocked for SSRF safety.'));
+          return;
+        }
+        resolve({ ok: status >= 200 && status < 300, status });
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error('Webhook request timed out.'));
+    });
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
 }
 
 export function issueContactChallengeToken(): string {

@@ -332,7 +332,7 @@
       "properties": {
         "eventType": { "type": "string", "enum": ["payment_approved", "payment_rejected", "payment_refunded", "subscription_renewed", "subscription_canceled", "webhook_processed"] },
         "ownerId": { "type": "string", "maxLength": 128 },
-        "planId": { "type": "string", "enum": ["free", "pro", "business"] },
+        "planId": { "type": "string", "enum": ["free", "pro", "business", "enterprise"] },
         "amountUsd": { "type": "number" },
         "paymentId": { "type": "string", "maxLength": 128 },
         "summary": { "type": "string", "maxLength": 500 },
@@ -381,6 +381,161 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "label", "prefix", "keyHash", "scopes", "status", "createdAt"]
+    },
+    "AgentShieldSubscription": {
+      "title": "AgentShieldSubscription",
+      "description": "Per-user AgentShield AI subscription tier, agent limit, and monthly security scan quota.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["free", "pro", "business", "enterprise"] },
+        "status": { "type": "string", "enum": ["active", "past_due", "canceled", "refunded"] },
+        "maxAgents": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "monthlyScanLimit": { "type": "integer", "minimum": 0, "maximum": 50000 },
+        "scansUsedThisPeriod": { "type": "integer", "minimum": 0, "maximum": 50000 },
+        "periodKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "lastScanId": { "type": "string", "maxLength": 128 },
+        "lastPaymentId": { "type": "string", "maxLength": 128 },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "planId", "status", "maxAgents", "monthlyScanLimit", "scansUsedThisPeriod", "periodKey", "createdAt", "updatedAt"]
+    },
+    "AiAgent": {
+      "title": "AiAgent",
+      "description": "Registered AI agent inventory record with identity metadata, permission scopes, allowed tools, and risk score.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerTeam": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "framework": { "type": "string", "enum": ["langchain", "openai_agents", "google_adk", "crewai", "autogen", "mcp_server", "custom_api"] },
+        "environment": { "type": "string", "enum": ["production", "staging", "development"] },
+        "modelName": { "type": "string", "maxLength": 100 },
+        "endpointHost": { "type": "string", "maxLength": 255 },
+        "description": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["active", "paused", "quarantined", "revoked"] },
+        "permissions": { "type": "array" },
+        "allowedTools": { "type": "array" },
+        "riskScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "openAlerts": { "type": "integer", "minimum": 0 },
+        "totalScans": { "type": "integer", "minimum": 0 },
+        "slotIndex": { "type": "integer", "minimum": 0, "maximum": 199 },
+        "lastScanAt": { "type": "string", "format": "date-time" },
+        "lastAlertId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "ownerTeam", "framework", "environment", "modelName", "endpointHost", "description", "status", "permissions", "allowedTools", "riskScore", "riskLevel", "openAlerts", "totalScans", "createdAt", "updatedAt"]
+    },
+    "AgentSlot": {
+      "title": "AgentSlot",
+      "description": "Atomic per-user capacity slot lock enforcing AgentShield maxAgents limits under concurrency.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "slotIndex": { "type": "integer", "minimum": 0, "maximum": 199 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "agentId", "slotIndex", "createdAt"]
+    },
+    "AgentShieldScan": {
+      "title": "AgentShieldScan",
+      "description": "Append-only AgentShield AI security scan result tied 1:1 to atomic monthly quota increments.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "agentName": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["prompt_injection", "tool_access", "data_leakage", "combined"] },
+        "riskScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "promptInjectionDetected": { "type": "boolean" },
+        "unauthorizedToolDetected": { "type": "boolean" },
+        "dataLeakageDetected": { "type": "boolean" },
+        "findingCount": { "type": "integer", "minimum": 0, "maximum": 25 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "findings": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "agentName", "category", "riskScore", "riskLevel", "promptInjectionDetected", "unauthorizedToolDetected", "dataLeakageDetected", "findingCount", "summary", "findings", "recommendations", "createdAt"]
+    },
+    "AgentShieldAlert": {
+      "title": "AgentShieldAlert",
+      "description": "Triageable AgentShield threat alert raised from high or critical security scans.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "scanId": { "type": "string", "maxLength": 128 },
+        "agentName": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["prompt_injection", "tool_access", "data_leakage", "combined"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["open", "investigating", "resolved", "dismissed"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "recommendation": { "type": "string", "maxLength": 1000 },
+        "resolutionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "agentName", "category", "severity", "status", "title", "summary", "recommendation", "createdAt", "updatedAt"]
+    },
+    "AgentShieldReport": {
+      "title": "AgentShieldReport",
+      "description": "Immutable exportable AgentShield posture snapshot report.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "agentCount": { "type": "integer", "minimum": 0 },
+        "scanCount": { "type": "integer", "minimum": 0 },
+        "openAlertCount": { "type": "integer", "minimum": 0 },
+        "recommendations": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "summary", "riskLevel", "agentCount", "scanCount", "openAlertCount", "recommendations", "createdAt"]
+    },
+    "AgentShieldPayment": {
+      "title": "AgentShieldPayment",
+      "description": "Airtm Transaction ID payment submission for AgentShield Pro ($29), Business ($99), or Enterprise ($299).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["pro", "business", "enterprise"] },
+        "amountUsd": { "type": "number" },
+        "receiverEmail": { "type": "string", "enum": ["mdniloyparves76@gmail.com"] },
+        "transactionId": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "txHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected", "refunded"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "planId", "amountUsd", "receiverEmail", "transactionId", "txHash", "status", "createdAt", "updatedAt"]
+    },
+    "AgentShieldAuditLog": {
+      "title": "AgentShieldAuditLog",
+      "description": "Immutable audit trail for AgentShield agent lifecycle, scans, alerts, reports, and billing events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "eventType": { "type": "string", "maxLength": 80 },
+        "targetResource": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "eventType", "targetResource", "details", "createdAt"]
     }
   },
   "firestore": {
@@ -406,6 +561,15 @@
     "/billing_events/{eventId}": { "schema": "BillingEvent", "description": "Immutable admin-only billing lifecycle ledger." },
     "/organizations/{orgId}": { "schema": "Organization", "description": "Enterprise workspace organizations." },
     "/organizations/{orgId}/members/{memberUid}": { "schema": "OrgMember", "description": "Organization RBAC member records." },
-    "/api_key_records/{keyId}": { "schema": "ApiKeyRecord", "description": "Hashed scoped API key metadata records." }
+    "/api_key_records/{keyId}": { "schema": "ApiKeyRecord", "description": "Hashed scoped API key metadata records." },
+    "/agent_shield_subscriptions/{userId}": { "schema": "AgentShieldSubscription", "description": "AgentShield AI plan tier, agent caps, and monthly scan quotas." },
+    "/agent_shield_subscriptions/{userId}/agent_slots/{slotIndex}": { "schema": "AgentSlot", "description": "Atomic agent capacity slot locks enforcing subscription maxAgents." },
+    "/ai_agents/{agentId}": { "schema": "AiAgent", "description": "Registered AI agent inventory and risk posture records." },
+    "/agent_shield_scans/{scanId}": { "schema": "AgentShieldScan", "description": "Append-only AgentShield security scan logs bound 1:1 to quota increments." },
+    "/agent_shield_alerts/{alertId}": { "schema": "AgentShieldAlert", "description": "AgentShield threat alerts and triage status." },
+    "/agent_shield_reports/{reportId}": { "schema": "AgentShieldReport", "description": "Immutable exportable AgentShield posture reports." },
+    "/agent_shield_payments/{paymentId}": { "schema": "AgentShieldPayment", "description": "AgentShield Airtm Transaction ID submissions awaiting admin review." },
+    "/agent_shield_tx_claims/{txHash}": { "schema": "AirtmTxClaim", "description": "Immutable AgentShield Airtm Transaction ID uniqueness locks." },
+    "/agent_shield_audit_logs/{logId}": { "schema": "AgentShieldAuditLog", "description": "Immutable AgentShield security and billing audit trail." }
   }
 }

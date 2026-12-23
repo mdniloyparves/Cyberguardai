@@ -1,0 +1,139 @@
+import type { PublicRoute } from '../components/PublicLayout';
+import type { DashboardRoute } from '../pages/DashboardLayout';
+
+export type AgentShieldTab =
+  | 'overview'
+  | 'inventory'
+  | 'scanner'
+  | 'alerts'
+  | 'reports'
+  | 'billing';
+
+export const AGENT_SHIELD_TABS: readonly AgentShieldTab[] = [
+  'overview',
+  'inventory',
+  'scanner',
+  'alerts',
+  'reports',
+  'billing',
+];
+
+const AGENT_SHIELD_TAB_SET = new Set<string>(AGENT_SHIELD_TABS);
+
+const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
+  '/': 'home',
+  '/home': 'home',
+  '/product': 'product',
+  '/products': 'product',
+  '/features': 'features',
+  '/pricing': 'pricing',
+  '/about': 'about',
+  '/contact': 'contact',
+  '/privacy': 'privacy',
+  '/terms': 'terms',
+  '/login': 'login',
+  '/register': 'register',
+  '/reset-password': 'reset-password',
+  '/promo': 'promo',
+};
+
+const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
+  '/dashboard': 'overview',
+  '/dashboard/overview': 'overview',
+  '/overview': 'overview',
+  '/image-detector': 'image-detector',
+  '/dashboard/image-detector': 'image-detector',
+  '/video-detector': 'video-detector',
+  '/dashboard/video-detector': 'video-detector',
+  '/url-scanner': 'url-scanner',
+  '/dashboard/url-scanner': 'url-scanner',
+  '/phishing-detector': 'phishing-detector',
+  '/dashboard/phishing-detector': 'phishing-detector',
+  '/malware-scanner': 'malware-scanner',
+  '/dashboard/malware-scanner': 'malware-scanner',
+  '/assistant': 'assistant',
+  '/dashboard/assistant': 'assistant',
+  '/scan-history': 'scan-history',
+  '/dashboard/scan-history': 'scan-history',
+  '/threat-center': 'threat-center',
+  '/dashboard/threat-center': 'threat-center',
+  '/reports': 'reports',
+  '/dashboard/reports': 'reports',
+  '/settings': 'settings',
+  '/dashboard/settings': 'settings',
+  '/security': 'security',
+  '/dashboard/security': 'security',
+};
+
+export type ParsedAppPath =
+  | { kind: 'admin' }
+  | { kind: 'dashboard'; route: DashboardRoute; agentShieldTab?: AgentShieldTab }
+  | { kind: 'public'; route: PublicRoute };
+
+export function normalizePathname(rawPathname: string): string {
+  const clean = (rawPathname || '/').split('?')[0].split('#')[0].trim().toLowerCase();
+  if (!clean || clean === '/') return '/';
+  const collapsed = clean.replace(/\/+/g, '/');
+  return collapsed.endsWith('/') ? collapsed.slice(0, -1) : collapsed;
+}
+
+export function isAgentShieldTab(value: string | undefined | null): value is AgentShieldTab {
+  return Boolean(value && AGENT_SHIELD_TAB_SET.has(value));
+}
+
+export function parseAppPath(rawPathname: string): ParsedAppPath {
+  const path = normalizePathname(rawPathname);
+
+  if (path === '/admin' || path === '/dashboard/admin') {
+    return { kind: 'admin' };
+  }
+
+  // Match /agentshield, /agentshield/:tab, /agent-shield, /dashboard/agentshield, /dashboard/agent-shield
+  const agentShieldPrefixes = [
+    '/agentshield',
+    '/agent-shield',
+    '/dashboard/agentshield',
+    '/dashboard/agent-shield',
+  ];
+  for (const prefix of agentShieldPrefixes) {
+    if (path === prefix) {
+      return { kind: 'dashboard', route: 'agentshield', agentShieldTab: 'overview' };
+    }
+    if (path.startsWith(`${prefix}/`)) {
+      const segment = path.slice(prefix.length + 1).split('/')[0];
+      return {
+        kind: 'dashboard',
+        route: 'agentshield',
+        agentShieldTab: isAgentShieldTab(segment) ? segment : 'overview',
+      };
+    }
+  }
+
+  const dashRoute = DASHBOARD_ROUTE_MAP[path];
+  if (dashRoute) {
+    return { kind: 'dashboard', route: dashRoute };
+  }
+
+  const pubRoute = PUBLIC_ROUTE_MAP[path];
+  if (pubRoute) {
+    return { kind: 'public', route: pubRoute };
+  }
+
+  return { kind: 'public', route: 'home' };
+}
+
+export function buildDashboardPath(
+  route: DashboardRoute,
+  agentShieldTab: AgentShieldTab = 'overview',
+): string {
+  if (route === 'agentshield') {
+    return agentShieldTab === 'overview' ? '/agentshield' : `/agentshield/${agentShieldTab}`;
+  }
+  if (route === 'overview') return '/dashboard';
+  if (route === 'admin') return '/admin';
+  return `/${route}`;
+}
+
+export function buildPublicPath(route: PublicRoute): string {
+  return route === 'home' ? '/' : `/${route}`;
+}

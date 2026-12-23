@@ -224,7 +224,7 @@ service cloud.firestore {
     }
 
     function isValidPeriodKey(val) {
-      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+      return val is string && val.size() == 7 && val.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])$');
     }
 
     function isValidSubscription(data) {
@@ -287,7 +287,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['eventType', 'ownerId', 'planId', 'amountUsd', 'paymentId', 'summary', 'recordedBy', 'createdAt'])
         && data.eventType is string && data.eventType in ['payment_approved', 'payment_rejected', 'payment_refunded', 'subscription_renewed', 'subscription_canceled', 'webhook_processed']
         && isValidId(data.ownerId)
-        && data.planId is string && data.planId in ['free', 'pro', 'business']
+        && data.planId is string && data.planId in ['free', 'pro', 'business', 'enterprise']
         && data.amountUsd is number && data.amountUsd >= 0 && data.amountUsd <= 100000
         && (!('paymentId' in data) || isValidId(data.paymentId))
         && data.summary is string && data.summary.size() <= 500
@@ -936,6 +936,520 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/airtm_payments/$(incoming().paymentId))
         && getAfter(/databases/$(database)/documents/airtm_payments/$(incoming().paymentId)).data.ownerId == request.auth.uid
         && getAfter(/databases/$(database)/documents/airtm_payments/$(incoming().paymentId)).data.txHash == txHash;
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // AgentShield AI — AI Agent Security & Protection Collections
+    // =========================================================================
+    function isValidAgentPlanId(val) {
+      return val is string && val in ['free', 'pro', 'business', 'enterprise'];
+    }
+
+    function isValidAgentRiskLevel(val) {
+      return val is string && val in ['low', 'medium', 'high', 'critical'];
+    }
+
+    function currentServerPeriodKey() {
+      return string(request.time.year())
+        + '-'
+        + (request.time.month() < 10 ? '0' : '')
+        + string(request.time.month());
+    }
+
+    function isStrItemBounded(val, idx, maxLen) {
+      return val.size() <= idx || (val[idx] is string && val[idx].size() <= maxLen);
+    }
+
+    function isValidPermissionList(val) {
+      return val is list
+        && val.size() <= 8
+        && val.hasOnly(['read_kb', 'read_pii', 'write_db', 'send_email', 'execute_code', 'http_egress', 'payments', 'admin_tools']);
+    }
+
+    function isValidBoundedStringList12(val, maxLen) {
+      return val is list && val.size() <= 12
+        && isStrItemBounded(val, 0, maxLen) && isStrItemBounded(val, 1, maxLen)
+        && isStrItemBounded(val, 2, maxLen) && isStrItemBounded(val, 3, maxLen)
+        && isStrItemBounded(val, 4, maxLen) && isStrItemBounded(val, 5, maxLen)
+        && isStrItemBounded(val, 6, maxLen) && isStrItemBounded(val, 7, maxLen)
+        && isStrItemBounded(val, 8, maxLen) && isStrItemBounded(val, 9, maxLen)
+        && isStrItemBounded(val, 10, maxLen) && isStrItemBounded(val, 11, maxLen);
+    }
+
+    function isValidBoundedStringList15(val, maxLen) {
+      return isValidBoundedStringList12(val, maxLen) || (
+        val is list && val.size() <= 15
+        && isStrItemBounded(val, 0, maxLen) && isStrItemBounded(val, 1, maxLen)
+        && isStrItemBounded(val, 2, maxLen) && isStrItemBounded(val, 3, maxLen)
+        && isStrItemBounded(val, 4, maxLen) && isStrItemBounded(val, 5, maxLen)
+        && isStrItemBounded(val, 6, maxLen) && isStrItemBounded(val, 7, maxLen)
+        && isStrItemBounded(val, 8, maxLen) && isStrItemBounded(val, 9, maxLen)
+        && isStrItemBounded(val, 10, maxLen) && isStrItemBounded(val, 11, maxLen)
+        && isStrItemBounded(val, 12, maxLen) && isStrItemBounded(val, 13, maxLen)
+        && isStrItemBounded(val, 14, maxLen)
+      );
+    }
+
+    function isValidBoundedStringList30(val, maxLen) {
+      return val is list && val.size() <= 30
+        && isStrItemBounded(val, 0, maxLen) && isStrItemBounded(val, 1, maxLen)
+        && isStrItemBounded(val, 2, maxLen) && isStrItemBounded(val, 3, maxLen)
+        && isStrItemBounded(val, 4, maxLen) && isStrItemBounded(val, 5, maxLen)
+        && isStrItemBounded(val, 6, maxLen) && isStrItemBounded(val, 7, maxLen)
+        && isStrItemBounded(val, 8, maxLen) && isStrItemBounded(val, 9, maxLen)
+        && isStrItemBounded(val, 10, maxLen) && isStrItemBounded(val, 11, maxLen)
+        && isStrItemBounded(val, 12, maxLen) && isStrItemBounded(val, 13, maxLen)
+        && isStrItemBounded(val, 14, maxLen) && isStrItemBounded(val, 15, maxLen)
+        && isStrItemBounded(val, 16, maxLen) && isStrItemBounded(val, 17, maxLen)
+        && isStrItemBounded(val, 18, maxLen) && isStrItemBounded(val, 19, maxLen)
+        && isStrItemBounded(val, 20, maxLen) && isStrItemBounded(val, 21, maxLen)
+        && isStrItemBounded(val, 22, maxLen) && isStrItemBounded(val, 23, maxLen)
+        && isStrItemBounded(val, 24, maxLen) && isStrItemBounded(val, 25, maxLen)
+        && isStrItemBounded(val, 26, maxLen) && isStrItemBounded(val, 27, maxLen)
+        && isStrItemBounded(val, 28, maxLen) && isStrItemBounded(val, 29, maxLen);
+    }
+
+    function isValidAgentFindingMap(item) {
+      return item is map
+        && item.keys().hasAll(['category', 'ruleId', 'title', 'severity', 'detail', 'recommendation'])
+        && item.keys().hasOnly(['category', 'ruleId', 'title', 'severity', 'detail', 'redactedSnippet', 'recommendation'])
+        && item.category is string && item.category in ['prompt_injection', 'tool_access', 'data_leakage']
+        && item.ruleId is string && item.ruleId.size() >= 2 && item.ruleId.size() <= 32
+        && item.title is string && item.title.size() <= 200
+        && item.severity is string && item.severity in ['low', 'medium', 'high', 'critical']
+        && item.detail is string && item.detail.size() <= 800
+        && (!('redactedSnippet' in item) || (item.redactedSnippet is string && item.redactedSnippet.size() <= 300))
+        && item.recommendation is string && item.recommendation.size() <= 600;
+    }
+
+    function isFindingSlotValid(val, idx) {
+      return val.size() <= idx || isValidAgentFindingMap(val[idx]);
+    }
+
+    function isValidAgentFindingsList(val) {
+      return val is list && val.size() <= 25
+        && isFindingSlotValid(val, 0) && isFindingSlotValid(val, 1)
+        && isFindingSlotValid(val, 2) && isFindingSlotValid(val, 3)
+        && isFindingSlotValid(val, 4) && isFindingSlotValid(val, 5)
+        && isFindingSlotValid(val, 6) && isFindingSlotValid(val, 7)
+        && isFindingSlotValid(val, 8) && isFindingSlotValid(val, 9)
+        && isFindingSlotValid(val, 10) && isFindingSlotValid(val, 11)
+        && isFindingSlotValid(val, 12) && isFindingSlotValid(val, 13)
+        && isFindingSlotValid(val, 14) && isFindingSlotValid(val, 15)
+        && isFindingSlotValid(val, 16) && isFindingSlotValid(val, 17)
+        && isFindingSlotValid(val, 18) && isFindingSlotValid(val, 19)
+        && isFindingSlotValid(val, 20) && isFindingSlotValid(val, 21)
+        && isFindingSlotValid(val, 22) && isFindingSlotValid(val, 23)
+        && isFindingSlotValid(val, 24);
+    }
+
+    function isValidAgentShieldSub(data, userId) {
+      return data.keys().hasAll(['ownerId', 'planId', 'status', 'maxAgents', 'monthlyScanLimit', 'scansUsedThisPeriod', 'periodKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'planId', 'status', 'maxAgents', 'monthlyScanLimit', 'scansUsedThisPeriod', 'periodKey', 'lastScanId', 'lastPaymentId', 'cancelAtPeriodEnd', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidAgentPlanId(data.planId)
+        && data.status is string && data.status in ['active', 'past_due', 'canceled', 'refunded']
+        && data.maxAgents is int && data.maxAgents >= 0 && data.maxAgents <= 200
+        && data.monthlyScanLimit is int && data.monthlyScanLimit >= 0 && data.monthlyScanLimit <= 50000
+        && data.scansUsedThisPeriod is int && data.scansUsedThisPeriod >= 0 && data.scansUsedThisPeriod <= 50000
+        && isValidPeriodKey(data.periodKey)
+        && (!('lastScanId' in data) || isValidId(data.lastScanId))
+        && (!('lastPaymentId' in data) || isValidId(data.lastPaymentId))
+        && (!('cancelAtPeriodEnd' in data) || data.cancelAtPeriodEnd is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiAgent(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'ownerTeam', 'framework', 'environment', 'modelName', 'endpointHost', 'description', 'status', 'permissions', 'allowedTools', 'riskScore', 'riskLevel', 'openAlerts', 'totalScans', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'ownerTeam', 'framework', 'environment', 'modelName', 'endpointHost', 'description', 'status', 'permissions', 'allowedTools', 'riskScore', 'riskLevel', 'openAlerts', 'totalScans', 'slotIndex', 'lastScanAt', 'lastAlertId', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.ownerTeam is string && data.ownerTeam.size() >= 1 && data.ownerTeam.size() <= 120
+        && data.framework is string && data.framework in ['langchain', 'openai_agents', 'google_adk', 'crewai', 'autogen', 'mcp_server', 'custom_api']
+        && data.environment is string && data.environment in ['production', 'staging', 'development']
+        && data.modelName is string && data.modelName.size() <= 100
+        && data.endpointHost is string && data.endpointHost.size() <= 255
+        && data.description is string && data.description.size() <= 500
+        && data.status is string && data.status in ['active', 'paused', 'quarantined', 'revoked']
+        && isValidPermissionList(data.permissions)
+        && isValidBoundedStringList30(data.allowedTools, 80)
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && isValidAgentRiskLevel(data.riskLevel)
+        && data.openAlerts is int && data.openAlerts >= 0 && data.openAlerts <= 10000
+        && data.totalScans is int && data.totalScans >= 0 && data.totalScans <= 1000000
+        && (!('slotIndex' in data) || (data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex < 200))
+        && (!('lastScanAt' in data) || data.lastScanAt == null || data.lastScanAt is timestamp)
+        && (!('lastAlertId' in data) || data.lastAlertId == null || isValidId(data.lastAlertId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentShieldScan(data) {
+      return data.keys().hasAll(['ownerId', 'agentName', 'category', 'riskScore', 'riskLevel', 'promptInjectionDetected', 'unauthorizedToolDetected', 'dataLeakageDetected', 'findingCount', 'summary', 'findings', 'recommendations', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'agentId', 'agentName', 'category', 'riskScore', 'riskLevel', 'promptInjectionDetected', 'unauthorizedToolDetected', 'dataLeakageDetected', 'findingCount', 'summary', 'findings', 'recommendations', 'createdAt'])
+        && isValidId(data.ownerId)
+        && (!('agentId' in data) || data.agentId == null || isValidId(data.agentId))
+        && data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 120
+        && data.category is string && data.category in ['prompt_injection', 'tool_access', 'data_leakage', 'combined']
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && isValidAgentRiskLevel(data.riskLevel)
+        && data.promptInjectionDetected is bool
+        && data.unauthorizedToolDetected is bool
+        && data.dataLeakageDetected is bool
+        && data.findingCount is int && data.findingCount >= 0 && data.findingCount <= 25
+        && data.summary is string && data.summary.size() <= 1200
+        && isValidAgentFindingsList(data.findings)
+        && isValidBoundedStringList12(data.recommendations, 600)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentShieldAlert(data) {
+      return data.keys().hasAll(['ownerId', 'agentName', 'category', 'severity', 'status', 'title', 'summary', 'recommendation', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'agentId', 'scanId', 'agentName', 'category', 'severity', 'status', 'title', 'summary', 'recommendation', 'resolutionNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && (!('agentId' in data) || data.agentId == null || isValidId(data.agentId))
+        && (!('scanId' in data) || data.scanId == null || isValidId(data.scanId))
+        && data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 120
+        && data.category is string && data.category in ['prompt_injection', 'tool_access', 'data_leakage', 'combined']
+        && isValidAgentRiskLevel(data.severity)
+        && data.status is string && data.status in ['open', 'investigating', 'resolved', 'dismissed']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() <= 1200
+        && data.recommendation is string && data.recommendation.size() <= 1000
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentShieldReport(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'summary', 'riskLevel', 'agentCount', 'scanCount', 'openAlertCount', 'recommendations', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'summary', 'riskLevel', 'agentCount', 'scanCount', 'openAlertCount', 'recommendations', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
+        && data.summary is string && data.summary.size() <= 1500
+        && isValidAgentRiskLevel(data.riskLevel)
+        && data.agentCount is int && data.agentCount >= 0 && data.agentCount <= 10000
+        && data.scanCount is int && data.scanCount >= 0 && data.scanCount <= 1000000
+        && data.openAlertCount is int && data.openAlertCount >= 0 && data.openAlertCount <= 100000
+        && isValidBoundedStringList15(data.recommendations, 600)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentShieldPayment(data) {
+      return data.keys().hasAll(['ownerId', 'userEmail', 'planId', 'amountUsd', 'receiverEmail', 'transactionId', 'txHash', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'userEmail', 'planId', 'amountUsd', 'receiverEmail', 'transactionId', 'txHash', 'notes', 'status', 'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['pro', 'business', 'enterprise']
+        && (
+          (data.planId == 'pro' && data.amountUsd == 29) ||
+          (data.planId == 'business' && data.amountUsd == 99) ||
+          (data.planId == 'enterprise' && data.amountUsd == 299)
+        )
+        && data.receiverEmail is string && data.receiverEmail == 'mdniloyparves76@gmail.com'
+        && data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 64 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(data.txHash)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254))
+        && data.status is string && data.status in ['pending_verification', 'approved', 'rejected', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentShieldAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.eventType is string && data.eventType in [
+          'agent_registered',
+          'agent_status_active',
+          'agent_status_paused',
+          'agent_status_quarantined',
+          'agent_status_revoked',
+          'agent_removed',
+          'agent_scan_completed',
+          'agent_scan_alert_raised',
+          'agent_alert_updated',
+          'agent_report_created',
+          'agentshield_plan_downgraded',
+          'agentshield_payment_submitted'
+        ]
+        && data.targetResource is string && data.targetResource.size() <= 200
+        && data.details is string && data.details.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    match /agent_shield_subscriptions/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      // Users can initialize only the Free tier (2 agents, 100 scans/month) in the current server UTC month
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidAgentShieldSub(incoming(), userId)
+        && incoming().planId == 'free'
+        && incoming().status == 'active'
+        && incoming().maxAgents == 2
+        && incoming().monthlyScanLimit == 100
+        && incoming().scansUsedThisPeriod == 0
+        && incoming().periodKey == currentServerPeriodKey()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidAgentShieldSub(incoming(), userId) && (
+        isAdmin() ||
+        (
+          // Atomic scan quota increment bound 1:1 to a new agent_shield_scans/{lastScanId} doc
+          isOwner(userId)
+          && existing().status == 'active'
+          && incoming().ownerId == existing().ownerId
+          && incoming().planId == existing().planId
+          && incoming().status == existing().status
+          && incoming().maxAgents == existing().maxAgents
+          && incoming().monthlyScanLimit == existing().monthlyScanLimit
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && ('lastScanId' in incoming())
+          && isValidId(incoming().lastScanId)
+          && !exists(/databases/$(database)/documents/agent_shield_scans/$(incoming().lastScanId))
+          && existsAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().lastScanId))
+          && getAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().lastScanId)).data.ownerId == request.auth.uid
+          && (
+            (incoming().periodKey == existing().periodKey && incoming().scansUsedThisPeriod == existing().scansUsedThisPeriod + 1 && existing().scansUsedThisPeriod < existing().monthlyScanLimit) ||
+            (incoming().periodKey != existing().periodKey && incoming().periodKey == currentServerPeriodKey() && incoming().scansUsedThisPeriod == 1 && existing().monthlyScanLimit >= 1)
+          )
+        ) ||
+        (
+          // Owner self-service downgrade to Free plan only (never self-upgrade to paid)
+          isOwner(userId)
+          && incoming().planId == 'free'
+          && incoming().maxAgents == 2
+          && incoming().monthlyScanLimit == 100
+          && incoming().status == 'active'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['planId', 'maxAgents', 'monthlyScanLimit', 'status', 'cancelAtPeriodEnd', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+
+      // Atomic server-verified agent slot locks enforcing maxAgents capacity without race conditions
+      match /agent_slots/{slotIndex} {
+        allow get, list: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isOwner(userId)
+          && slotIndex.matches('^(0|[1-9][0-9]{0,2})$')
+          && exists(/databases/$(database)/documents/agent_shield_subscriptions/$(userId))
+          && get(/databases/$(database)/documents/agent_shield_subscriptions/$(userId)).data.status == 'active'
+          && int(slotIndex) >= 0
+          && int(slotIndex) < get(/databases/$(database)/documents/agent_shield_subscriptions/$(userId)).data.maxAgents
+          && incoming().keys().hasAll(['ownerId', 'agentId', 'slotIndex', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'agentId', 'slotIndex', 'createdAt'])
+          && incoming().ownerId == userId
+          && isValidId(incoming().agentId)
+          && incoming().slotIndex is int && incoming().slotIndex == int(slotIndex)
+          && incoming().createdAt == request.time
+          && !exists(/databases/$(database)/documents/agent_shield_subscriptions/$(userId)/agent_slots/$(slotIndex))
+          && !exists(/databases/$(database)/documents/ai_agents/$(incoming().agentId))
+          && existsAfter(/databases/$(database)/documents/ai_agents/$(incoming().agentId))
+          && getAfter(/databases/$(database)/documents/ai_agents/$(incoming().agentId)).data.ownerId == userId
+          && getAfter(/databases/$(database)/documents/ai_agents/$(incoming().agentId)).data.slotIndex == int(slotIndex);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isSignedIn() && (
+          isAdmin() ||
+          (isOwner(userId) && !existsAfter(/databases/$(database)/documents/ai_agents/$(existing().agentId)))
+        );
+      }
+    }
+
+    match /ai_agents/{agentId} {
+      allow get: if isValidId(agentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(agentId) && isSignedIn()
+        && isValidAiAgent(incoming())
+        && incoming().ownerId == request.auth.uid
+        && ('slotIndex' in incoming())
+        && incoming().slotIndex is int && incoming().slotIndex >= 0 && incoming().slotIndex < 200
+        && !exists(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)/agent_slots/$(string(incoming().slotIndex)))
+        && existsAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)/agent_slots/$(string(incoming().slotIndex)))
+        && getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)/agent_slots/$(string(incoming().slotIndex))).data.agentId == agentId
+        && getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)/agent_slots/$(string(incoming().slotIndex))).data.ownerId == request.auth.uid
+        && incoming().totalScans == 0
+        && incoming().openAlerts == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(agentId) && isSignedIn()
+        && isValidAiAgent(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ((!('slotIndex' in existing()) && !('slotIndex' in incoming())) || (('slotIndex' in existing()) && ('slotIndex' in incoming()) && incoming().slotIndex == existing().slotIndex))
+        && (
+          isAdmin() ||
+          (
+            // Safe owner metadata & lifecycle edits (protects riskScore, riskLevel, totalScans, openAlerts, lastScanAt, slotIndex)
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'ownerTeam', 'framework', 'environment', 'modelName', 'endpointHost', 'description', 'status', 'permissions', 'allowedTools', 'updatedAt'])
+          ) ||
+          (
+            // Atomic scan counter & posture update bound 1:1 to a new agent_shield_scans doc
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['totalScans', 'openAlerts', 'riskScore', 'riskLevel', 'lastScanAt', 'updatedAt'])
+            && incoming().totalScans == existing().totalScans + 1
+            && incoming().openAlerts >= existing().openAlerts && incoming().openAlerts <= existing().openAlerts + 1
+            && incoming().riskScore >= existing().riskScore
+            && existsAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid))
+            && ('lastScanId' in getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data)
+            && !exists(/databases/$(database)/documents/agent_shield_scans/$(getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data.lastScanId))
+            && existsAfter(/databases/$(database)/documents/agent_shield_scans/$(getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data.lastScanId))
+            && getAfter(/databases/$(database)/documents/agent_shield_scans/$(getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data.lastScanId)).data.ownerId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/agent_shield_scans/$(getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data.lastScanId)).data.agentId == agentId
+          ) ||
+          (
+            // Atomic openAlerts transition bound to a real status change on agent_shield_alerts/{lastAlertId}
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['openAlerts', 'lastAlertId', 'updatedAt'])
+            && ('lastAlertId' in incoming()) && isValidId(incoming().lastAlertId)
+            && exists(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId))
+            && existsAfter(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId))
+            && get(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId)).data.agentId == agentId
+            && (
+              (
+                get(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId)).data.status in ['open', 'investigating']
+                && getAfter(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId)).data.status in ['resolved', 'dismissed']
+                && incoming().openAlerts == existing().openAlerts - 1
+                && incoming().openAlerts >= 0
+              ) ||
+              (
+                get(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId)).data.status in ['resolved', 'dismissed']
+                && getAfter(/databases/$(database)/documents/agent_shield_alerts/$(incoming().lastAlertId)).data.status in ['open', 'investigating']
+                && incoming().openAlerts == existing().openAlerts + 1
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(agentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /agent_shield_scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scanId) && isSignedIn()
+        && isValidAgentShieldScan(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data.lastScanId == scanId;
+      allow update, delete: if false;
+    }
+
+    match /agent_shield_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      // Alerts can only be created atomically alongside a matching high/critical scan record
+      allow create: if isValidId(alertId) && isSignedIn()
+        && isValidAgentShieldAlert(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().severity in ['high', 'critical']
+        && ('scanId' in incoming()) && isValidId(incoming().scanId)
+        && !exists(/databases/$(database)/documents/agent_shield_scans/$(incoming().scanId))
+        && existsAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().scanId))
+        && existsAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/agent_shield_subscriptions/$(request.auth.uid)).data.lastScanId == incoming().scanId
+        && getAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().scanId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().scanId)).data.riskLevel == incoming().severity
+        && getAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().scanId)).data.category == incoming().category
+        && getAfter(/databases/$(database)/documents/agent_shield_scans/$(incoming().scanId)).data.agentName == incoming().agentName
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId) && isSignedIn()
+        && isValidAgentShieldAlert(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']);
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    match /agent_shield_reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isSignedIn()
+        && isValidAgentShieldReport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /agent_shield_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isVerified()
+        && isValidAgentShieldPayment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().userEmail == request.auth.token.email.lower()
+        && incoming().status == 'pending_verification'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnTxHash(incoming().transactionId, incoming().txHash)
+        && !exists(/databases/$(database)/documents/agent_shield_tx_claims/$(incoming().txHash))
+        && existsAfter(/databases/$(database)/documents/agent_shield_tx_claims/$(incoming().txHash))
+        && getAfter(/databases/$(database)/documents/agent_shield_tx_claims/$(incoming().txHash)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/agent_shield_tx_claims/$(incoming().txHash)).data.paymentId == paymentId;
+      allow update: if isValidId(paymentId) && isAdmin()
+        && isValidAgentShieldPayment(incoming())
+        && (
+          (existing().status == 'pending_verification' && incoming().status in ['approved', 'rejected']) ||
+          (existing().status == 'approved' && incoming().status == 'refunded')
+        )
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().planId == existing().planId
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().receiverEmail == existing().receiverEmail
+        && incoming().transactionId == existing().transactionId
+        && incoming().txHash == existing().txHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /agent_shield_tx_claims/{txHash} {
+      allow get: if isValidId(txHash) && isValidSha256(txHash) && isSignedIn() && (
+        isAdmin() ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(txHash) && isValidSha256(txHash)
+        && isValidAirtmTxClaim(incoming(), txHash)
+        && incoming().ownerId == request.auth.uid
+        && isOwnTxHash(incoming().transactionId, txHash)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/agent_shield_tx_claims/$(txHash))
+        && existsAfter(/databases/$(database)/documents/agent_shield_payments/$(incoming().paymentId))
+        && getAfter(/databases/$(database)/documents/agent_shield_payments/$(incoming().paymentId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/agent_shield_payments/$(incoming().paymentId)).data.txHash == txHash;
+      allow update, delete: if false;
+    }
+
+    match /agent_shield_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isSignedIn()
+        && isValidAgentShieldAuditLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().actorEmail == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
       allow update, delete: if false;
     }
   }

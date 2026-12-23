@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BotMessageSquare,
+  Cpu,
   FileText,
   FileWarning,
   Film,
@@ -28,6 +29,7 @@ export type DashboardRoute =
   | 'url-scanner'
   | 'phishing-detector'
   | 'malware-scanner'
+  | 'agentshield'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
@@ -50,6 +52,7 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   'url-scanner': 'URL Security Scanner',
   'phishing-detector': 'Phishing Detector',
   'malware-scanner': 'Malware Static Analysis',
+  agentshield: 'AgentShield AI',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
@@ -106,6 +109,10 @@ export function DashboardLayout({
     {
       label: 'Workspace',
       items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }],
+    },
+    {
+      label: 'AI Agent Security',
+      items: [{ id: 'agentshield', label: 'AgentShield AI', icon: Cpu }],
     },
     {
       label: 'Detection Tools',
@@ -176,7 +183,7 @@ export function DashboardLayout({
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+      <nav aria-label="Console navigation" className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
         {navGroups.map((group) => (
           <div key={group.label}>
             <p className="px-3 mb-2 text-[11px] font-medium text-slate-500">{group.label}</p>
@@ -188,11 +195,13 @@ export function DashboardLayout({
                   <button
                     key={item.id}
                     type="button"
+                    data-nav-id={item.id}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => handleSelect(item.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap border-l-2 ${
                       active
-                        ? 'bg-blue-600/15 text-blue-400'
-                        : 'text-slate-300 hover:bg-[#0f1a2e] hover:text-white'
+                        ? 'bg-blue-600/15 text-blue-400 border-blue-500'
+                        : 'text-slate-300 border-transparent hover:bg-[#0f1a2e] hover:text-white'
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-400' : 'text-slate-400'}`} />

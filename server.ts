@@ -128,6 +128,29 @@ import {
   type BillingSubscriptionSnapshot,
 } from './shared/billingPolicy.ts';
 import type { OrgRole } from './shared/enterpriseSecurity.ts';
+import {
+  AGENT_SHIELD_DISCLAIMER,
+  AGENT_SHIELD_LIMITS,
+  AGENT_SHIELD_PLANS,
+  AGENT_SHIELD_PLAN_ORDER,
+  computeAgentRiskScore,
+} from './shared/agentShield.ts';
+import {
+  buildDeterministicRecommendations,
+  checkAndConsumeScanRateLimit,
+  dispatchAgentShieldPaymentNotification,
+  enforceAndIncrementServerScanQuota,
+  fetchVerifiedAgentCount,
+  fetchVerifiedAgentShieldSub,
+  getAgentShieldServerMetrics,
+  issueAgentShieldBillingReceipt,
+  recordServerPlanChange,
+  runAgentSecurityScan,
+  sweepAgentShieldState,
+  syncAndCheckAgentLimit,
+  verifyAgentShieldPaymentInFirestore,
+  verifyAndConsumeAgentShieldBillingReceipt,
+} from './server/agentShield.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -2289,6 +2312,554 @@ app.delete('/api/orgs/:orgId/members/:uid', requireAuth, (req: AuthenticatedRequ
   res.json({ ok: true });
 });
 
+// ---------- AgentShield AI: AI Agent Security & Protection APIs ----------
+const agentPermissionSchema = z.enum([
+  'read_kb',
+  'read_pii',
+  'write_db',
+  'send_email',
+  'execute_code',
+  'http_egress',
+  'payments',
+  'admin_tools',
+]);
+
+const agentEnvironmentSchema = z.enum(['production', 'staging', 'development']);
+const agentFrameworkSchema = z.enum([
+  'langchain',
+  'openai_agents',
+  'google_adk',
+  'crewai',
+  'autogen',
+  'mcp_server',
+  'custom_api',
+]);
+const agentShieldPlanSchema = z.enum(['free', 'pro', 'business', 'enterprise']);
+const agentPaidPlanSchema = z.enum(['pro', 'business', 'enterprise']);
+
+function requireFirebaseUser(req: AuthenticatedRequest, res: Response): boolean {
+  if (!req.user || req.user.authMode !== 'firebase') {
+    res.status(403).json({ error: 'A verified user session is required for AgentShield AI.' });
+    return false;
+  }
+  return true;
+}
+
+function extractBearerToken(req: Request): string {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
+}
+
+app.get('/api/agentshield/plans', (_req: Request, res: Response) => {
+  res.json({
+    plans: AGENT_SHIELD_PLAN_ORDER.map((id) => AGENT_SHIELD_PLANS[id]),
+    disclaimer: AGENT_SHIELD_DISCLAIMER,
+  });
+});
+
+app.post(
+  '/api/agentshield/agents/validate',
+  sensitiveLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const schema = z.object({
+      name: z.string().trim().min(2).max(AGENT_SHIELD_LIMITS.NAME_MAX),
+      ownerTeam: z.string().trim().min(1).max(AGENT_SHIELD_LIMITS.OWNER_TEAM_MAX),
+      framework: agentFrameworkSchema,
+      environment: agentEnvironmentSchema,
+      modelName: z.string().trim().max(AGENT_SHIELD_LIMITS.MODEL_NAME_MAX).default('unspecified'),
+      endpointHost: z.string().trim().max(AGENT_SHIELD_LIMITS.ENDPOINT_MAX).default(''),
+      description: z.string().trim().max(AGENT_SHIELD_LIMITS.DESCRIPTION_MAX).default(''),
+      permissions: z.array(agentPermissionSchema).max(AGENT_SHIELD_LIMITS.MAX_PERMISSIONS),
+      allowedTools: z
+        .array(z.string().trim().min(1).max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX))
+        .max(AGENT_SHIELD_LIMITS.MAX_TOOLS),
+      isNew: z.boolean().default(true),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid agent definition.' });
+      return;
+    }
+
+    if (parsed.data.isNew) {
+      const idToken = extractBearerToken(req);
+      if (!idToken) {
+        res.status(401).json({ error: 'Authentication token required to verify agent limits.' });
+        return;
+      }
+      const [subResult, countResult] = await Promise.all([
+        fetchVerifiedAgentShieldSub(idToken, req.user!.uid),
+        fetchVerifiedAgentCount(idToken, req.user!.uid),
+      ]);
+      if (!subResult.ok) {
+        res.status(subResult.status).json({ error: subResult.error });
+        return;
+      }
+      if (!countResult.ok) {
+        res.status(countResult.status).json({ error: countResult.error });
+        return;
+      }
+
+      const capCheck = syncAndCheckAgentLimit({
+        uid: req.user!.uid,
+        verifiedSubscription: subResult.subscription,
+        verifiedAgentCount: countResult.count,
+      });
+      if (!capCheck.allowed) {
+        res.status(403).json({ error: capCheck.reason, maxAgents: capCheck.maxAgents });
+        return;
+      }
+    }
+
+    const dedupPermissions = Array.from(new Set(parsed.data.permissions));
+    const dedupTools = Array.from(new Set(parsed.data.allowedTools.map((t) => t.trim()).filter(Boolean)));
+    const risk = computeAgentRiskScore({
+      permissions: dedupPermissions,
+      environment: parsed.data.environment,
+    });
+
+    res.json({
+      valid: true,
+      sanitized: {
+        name: parsed.data.name,
+        ownerTeam: parsed.data.ownerTeam,
+        framework: parsed.data.framework,
+        environment: parsed.data.environment,
+        modelName: parsed.data.modelName || 'unspecified',
+        endpointHost: parsed.data.endpointHost,
+        description: parsed.data.description,
+        permissions: dedupPermissions,
+        allowedTools: dedupTools,
+      },
+      riskScore: risk.score,
+      riskLevel: risk.level,
+      warnings: risk.warnings,
+    });
+  },
+);
+
+app.post(
+  '/api/agentshield/scan',
+  sensitiveLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const rate = checkAndConsumeScanRateLimit(req.user!.uid);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec ?? 60));
+      res.status(429).json({
+        error: `AgentShield scan burst limit reached. Retry in ${rate.retryAfterSec ?? 60}s.`,
+      });
+      return;
+    }
+
+    const schema = z.object({
+      agentId: z.string().trim().max(128).nullable().optional(),
+      agentName: z.string().trim().max(AGENT_SHIELD_LIMITS.NAME_MAX).optional(),
+      category: z.enum(['prompt_injection', 'tool_access', 'data_leakage', 'combined']).default('combined'),
+      promptText: z.string().max(AGENT_SHIELD_LIMITS.PROMPT_TEXT_MAX).optional(),
+      toolName: z.string().trim().max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX).optional(),
+      toolPayload: z.string().max(AGENT_SHIELD_LIMITS.TOOL_PAYLOAD_MAX).optional(),
+      responseText: z.string().max(AGENT_SHIELD_LIMITS.RESPONSE_TEXT_MAX).optional(),
+      allowedTools: z.array(z.string().trim().max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX)).max(AGENT_SHIELD_LIMITS.MAX_TOOLS).optional(),
+      permissions: z.array(agentPermissionSchema).max(AGENT_SHIELD_LIMITS.MAX_PERMISSIONS).optional(),
+      environment: agentEnvironmentSchema.optional(),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid AgentShield scan payload.' });
+      return;
+    }
+
+    const hasInput = Boolean(
+      (parsed.data.promptText || '').trim() ||
+        (parsed.data.toolName || '').trim() ||
+        (parsed.data.toolPayload || '').trim() ||
+        (parsed.data.responseText || '').trim(),
+    );
+    if (!hasInput) {
+      res.status(400).json({
+        error: 'Provide prompt text, tool invocation details, or agent response output to scan.',
+      });
+      return;
+    }
+
+    const idToken = extractBearerToken(req);
+    if (!idToken) {
+      res.status(401).json({ error: 'Authentication token required to verify scan quota.' });
+      return;
+    }
+    const subResult = await fetchVerifiedAgentShieldSub(idToken, req.user!.uid);
+    if (!subResult.ok) {
+      res.status(subResult.status).json({ error: subResult.error });
+      return;
+    }
+
+    const quotaResult = enforceAndIncrementServerScanQuota({
+      uid: req.user!.uid,
+      verifiedSubscription: subResult.subscription,
+    });
+    if (!quotaResult.allowed) {
+      res.status(429).json({
+        error: quotaResult.reason || 'Monthly AgentShield scan quota exhausted.',
+        quota: {
+          planId: quotaResult.snapshot.planId,
+          scansUsedThisPeriod: quotaResult.snapshot.scansUsedThisPeriod,
+          monthlyScanLimit: quotaResult.snapshot.monthlyScanLimit,
+          periodKey: quotaResult.snapshot.periodKey,
+        },
+      });
+      return;
+    }
+
+    const scanResult = runAgentSecurityScan({
+      agentId: parsed.data.agentId ?? null,
+      agentName: parsed.data.agentName,
+      category: parsed.data.category,
+      promptText: parsed.data.promptText,
+      toolName: parsed.data.toolName,
+      toolPayload: parsed.data.toolPayload,
+      responseText: parsed.data.responseText,
+      allowedTools: parsed.data.allowedTools,
+      permissions: parsed.data.permissions,
+      environment: parsed.data.environment,
+    });
+
+    res.json({
+      ...scanResult,
+      quota: {
+        planId: quotaResult.snapshot.planId,
+        scansUsedThisPeriod: quotaResult.snapshot.scansUsedThisPeriod,
+        monthlyScanLimit: quotaResult.snapshot.monthlyScanLimit,
+        periodKey: quotaResult.snapshot.periodKey,
+      },
+    });
+  },
+);
+
+app.post(
+  '/api/agentshield/recommendations',
+  sensitiveLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const schema = z.object({
+      agentName: z.string().trim().min(1).max(AGENT_SHIELD_LIMITS.NAME_MAX),
+      environment: agentEnvironmentSchema,
+      permissions: z.array(agentPermissionSchema).max(AGENT_SHIELD_LIMITS.MAX_PERMISSIONS),
+      allowedTools: z.array(z.string().trim().max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX)).max(AGENT_SHIELD_LIMITS.MAX_TOOLS),
+      openAlerts: z.number().int().min(0).max(1000).default(0),
+      lastRiskLevel: z.enum(['low', 'medium', 'high', 'critical']).nullable().optional(),
+      useAiSummary: z.boolean().default(false),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid recommendation request.' });
+      return;
+    }
+
+    const base = buildDeterministicRecommendations({
+      agentName: parsed.data.agentName,
+      environment: parsed.data.environment,
+      permissions: parsed.data.permissions,
+      allowedTools: parsed.data.allowedTools,
+      openAlerts: parsed.data.openAlerts,
+      lastRiskLevel: parsed.data.lastRiskLevel ?? null,
+    });
+
+    let aiBrief: string | null = null;
+    if (parsed.data.useAiSummary && isGeminiConfigured()) {
+      try {
+        const ai = getGeminiClient();
+        if (ai) {
+          const prompt = [
+            'Provide 3 concise defensive security recommendations and 2 incident response priorities for an AI agent with the following NON-SECRET posture metadata.',
+            'Never claim protection is guaranteed. Keep it under 120 words, plain bullet text.',
+            `Environment: ${parsed.data.environment}`,
+            `Permission Scopes: ${parsed.data.permissions.join(', ') || 'none'}`,
+            `Allowed Tool Count: ${parsed.data.allowedTools.length}`,
+            `Open Alerts: ${parsed.data.openAlerts}`,
+            `Risk Score: ${base.riskScore}/100 (${base.riskLevel})`,
+          ].join('\n');
+          const result = await ai.models.generateContent({
+            model: DEFAULT_MODEL,
+            contents: prompt,
+          });
+          aiBrief = (result.text || '').trim().slice(0, 1200) || null;
+        }
+      } catch {
+        aiBrief = null;
+      }
+    }
+
+    res.json({
+      ...base,
+      aiBrief,
+      source: aiBrief ? 'heuristic_plus_gemini' : 'deterministic_policy',
+    });
+  },
+);
+
+app.post(
+  '/api/agentshield/subscription/change',
+  sensitiveLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const schema = z.object({
+      targetPlan: agentShieldPlanSchema,
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid plan change request.' });
+      return;
+    }
+
+    if (parsed.data.targetPlan !== 'free' && !req.user!.emailVerified) {
+      res.status(403).json({
+        error: 'Verify your email address before upgrading to a paid AgentShield AI plan.',
+      });
+      return;
+    }
+
+    const idToken = extractBearerToken(req);
+    if (!idToken) {
+      res.status(401).json({ error: 'Authentication token required to verify subscription.' });
+      return;
+    }
+
+    const [subResult, countResult] = await Promise.all([
+      fetchVerifiedAgentShieldSub(idToken, req.user!.uid),
+      fetchVerifiedAgentCount(idToken, req.user!.uid),
+    ]);
+    if (!subResult.ok) {
+      res.status(subResult.status).json({ error: subResult.error });
+      return;
+    }
+    if (!countResult.ok) {
+      res.status(countResult.status).json({ error: countResult.error });
+      return;
+    }
+
+    const decision = recordServerPlanChange({
+      uid: req.user!.uid,
+      verifiedCurrentPlan: subResult.subscription.planId,
+      targetPlan: parsed.data.targetPlan,
+      verifiedAgentCount: countResult.count,
+    });
+    if (!decision.ok) {
+      res.status(409).json({ error: decision.reason, direction: decision.direction });
+      return;
+    }
+
+    const target = AGENT_SHIELD_PLANS[parsed.data.targetPlan];
+    const payment = getPaymentProviderAdapter();
+    res.json({
+      ok: true,
+      direction: decision.direction,
+      requiresPayment: decision.requiresPayment,
+      plan: target,
+      receiverEmail: payment.receiverEmail,
+      message: decision.requiresPayment
+        ? `Send $${target.monthlyPriceUsd} USD via Airtm to ${payment.receiverEmail}, then submit your Transaction ID to activate ${target.name}.`
+        : `Downgrade to ${target.name} approved (up to ${target.maxAgents} agents, ${target.monthlyScanLimit.toLocaleString()} scans/month).`,
+    });
+  },
+);
+
+app.post(
+  '/api/agentshield/billing/validate',
+  sensitiveLimiter,
+  requireAuth,
+  (req: AuthenticatedRequest, res: Response) => {
+    if (!requireFirebaseUser(req, res)) return;
+    if (!req.user!.emailVerified || !req.user!.email) {
+      res.status(403).json({
+        error: 'A verified email address is required for paid AgentShield AI billing operations.',
+      });
+      return;
+    }
+    const schema = z.object({
+      planId: agentPaidPlanSchema,
+      transactionId: z
+        .string()
+        .trim()
+        .min(6, 'Airtm Transaction ID must be at least 6 characters.')
+        .max(64, 'Airtm Transaction ID must be 64 characters or fewer.')
+        .regex(AIRTM_TRANSACTION_ID_PATTERN, 'Invalid Airtm Transaction ID format.'),
+      notes: z.string().trim().max(400).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid payment submission.' });
+      return;
+    }
+
+    const payment = getPaymentProviderAdapter();
+    const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
+    const normalizedTxId = parsed.data.transactionId.trim();
+    const txHash = crypto.createHash('sha256').update(normalizedTxId.toLowerCase()).digest('hex');
+    const safeNotes = (parsed.data.notes || '').slice(0, 400);
+    const notificationReceipt = issueAgentShieldBillingReceipt({
+      uid: req.user!.uid,
+      email: req.user!.email,
+      planId: plan.id as 'pro' | 'business' | 'enterprise',
+      txHash,
+      notes: safeNotes,
+    });
+
+    res.json({
+      valid: true,
+      planId: plan.id,
+      planName: plan.name,
+      amountUsd: plan.monthlyPriceUsd,
+      maxAgents: plan.maxAgents,
+      monthlyScanLimit: plan.monthlyScanLimit,
+      receiverEmail: payment.receiverEmail,
+      transactionId: normalizedTxId,
+      txHash,
+      notes: safeNotes,
+      notificationReceipt,
+    });
+  },
+);
+
+app.post(
+  '/api/agentshield/billing/notify',
+  sensitiveLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!requireFirebaseUser(req, res)) return;
+    if (!req.user?.emailVerified || !req.user?.email) {
+      res.status(403).json({
+        error: 'A verified email address is required for paid billing notifications.',
+      });
+      return;
+    }
+    const schema = z.object({
+      paymentId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+      planId: agentPaidPlanSchema,
+      transactionId: z
+        .string()
+        .trim()
+        .min(6)
+        .max(64)
+        .regex(AIRTM_TRANSACTION_ID_PATTERN),
+      notes: z.string().trim().max(400).optional(),
+      notificationReceipt: z.string().min(16).max(2048),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid AgentShield notification request.' });
+      return;
+    }
+
+    const idToken = extractBearerToken(req);
+    if (!idToken) {
+      res.status(401).json({ error: 'Authentication token required to verify payment record.' });
+      return;
+    }
+
+    const normalizedTxId = parsed.data.transactionId.trim();
+    const txHash = crypto.createHash('sha256').update(normalizedTxId.toLowerCase()).digest('hex');
+
+    const receiptCheck = verifyAndConsumeAgentShieldBillingReceipt({
+      receipt: parsed.data.notificationReceipt,
+      uid: req.user.uid,
+      planId: parsed.data.planId,
+      txHash,
+    });
+    if (!receiptCheck.ok) {
+      res.status(receiptCheck.status).json({ error: receiptCheck.error });
+      return;
+    }
+
+    const paymentCheck = await verifyAgentShieldPaymentInFirestore({
+      idToken,
+      uid: req.user.uid,
+      paymentId: parsed.data.paymentId,
+      expectedPlanId: parsed.data.planId,
+      expectedTxHash: txHash,
+    });
+    if (!paymentCheck.ok) {
+      res.status(paymentCheck.status).json({ error: paymentCheck.error });
+      return;
+    }
+
+    const payment = getPaymentProviderAdapter();
+    const result = await dispatchAgentShieldPaymentNotification({
+      txHash,
+      userUid: req.user.uid,
+      userEmail: req.user.email,
+      planId: parsed.data.planId,
+      transactionId: normalizedTxId,
+      receiverEmail: payment.receiverEmail,
+      notes: parsed.data.notes,
+    });
+    res.status(result.ok ? 200 : 502).json(result);
+  },
+);
+
+app.post(
+  '/api/admin/agentshield/billing/refund',
+  sensitiveLimiter,
+  requireAdminAuth,
+  (req: AuthenticatedRequest, res: Response) => {
+    const schema = z.object({
+      paymentId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+      uid: z.string().trim().min(1).max(128),
+      planId: agentPaidPlanSchema,
+      amountUsd: z.number().finite().positive().max(100000),
+      currentPaymentStatus: z.enum(['pending_verification', 'approved', 'rejected', 'refunded']),
+      reason: z.string().trim().max(400).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid refund request.' });
+      return;
+    }
+    const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
+    if (parsed.data.currentPaymentStatus !== 'approved') {
+      res.status(409).json({ error: 'Only approved AgentShield payments can be refunded.' });
+      return;
+    }
+    if (parsed.data.amountUsd !== plan.monthlyPriceUsd) {
+      res.status(400).json({
+        error: `Refund amount mismatch for ${plan.name} (expected $${plan.monthlyPriceUsd} USD).`,
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      approved: true,
+      paymentId: parsed.data.paymentId,
+      uid: parsed.data.uid,
+      planId: parsed.data.planId,
+      amountUsd: plan.monthlyPriceUsd,
+      subscriptionStatus: 'refunded',
+      maxAgents: 0,
+      monthlyScanLimit: 0,
+      summary: `Refunded AgentShield ${plan.name} ($${plan.monthlyPriceUsd} USD). ${parsed.data.reason || ''}`.trim(),
+      checkedAt: new Date().toISOString(),
+    });
+  },
+);
+
+app.get('/api/admin/agentshield/overview', requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
+  res.json({
+    ok: true,
+    metrics: getAgentShieldServerMetrics(),
+    plans: AGENT_SHIELD_PLAN_ORDER.map((id) => AGENT_SHIELD_PLANS[id]),
+    disclaimer: AGENT_SHIELD_DISCLAIMER,
+    checkedAt: new Date().toISOString(),
+  });
+});
+
 // Explicit JSON 404 for unknown API routes (never return SPA index.html for /api/*)
 app.all('/api/*', (req: RequestWithContext, res: Response) => {
   res.status(404).json({
@@ -2352,12 +2923,14 @@ async function startServer() {
       const billing = sweepBillingState();
       const contact = sweepContactSecurityState();
       const enterprise = sweepEnterpriseSecurityState();
+      const agentShield = sweepAgentShieldState();
       logger.debug('memory_state_hygiene_complete', {
         prunedQuotaUsers: quota.prunedUsers,
         prunedIntelEntries: intel.removed,
         prunedBillingEvents: billing.pruned,
         prunedContactEntries: contact.pruned,
         prunedSessions: enterprise.prunedSessions,
+        prunedAgentShieldEntries: agentShield.pruned,
       });
     },
   });

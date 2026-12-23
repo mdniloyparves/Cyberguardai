@@ -7,6 +7,7 @@ import type {
   IntegrationStatusState,
   ProviderHealthStatus,
 } from '../../shared/types';
+import { AdminAgentShieldTab } from '../components/AdminAgentShieldTab';
 import { AdminContactInbox } from '../components/AdminContactInbox';
 import { ModelManagementPanel } from '../components/ModelManagementPanel';
 import { RiskLabel, scanTypeLabel } from '../components/RiskText';
@@ -128,7 +129,9 @@ export function AdminPanelPage({
       notes: string;
     }>
   >([]);
-  const [tab, setTab] = useState<'payments' | 'inbox' | 'users' | 'providers' | 'models' | 'scans' | 'audit'>('payments');
+  const [tab, setTab] = useState<
+    'payments' | 'inbox' | 'agentshield' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
+  >('payments');
 
   const loadAll = async () => {
     setLoading(true);
@@ -584,6 +587,7 @@ export function AdminPanelPage({
               id: 'inbox',
               label: newInboxCount > 0 ? `Inbox (${newInboxCount})` : 'Inbox',
             },
+            { id: 'agentshield', label: 'AgentShield AI' },
             { id: 'users', label: 'Users & Plans' },
             { id: 'providers', label: 'Integration Status' },
             { id: 'models', label: 'Model Management' },
@@ -844,6 +848,14 @@ export function AdminPanelPage({
           inquiries={contactInquiries}
           onUpdate={handleUpdateInquiry}
           onDelete={handleDeleteInquiry}
+        />
+      )}
+
+      {tab === 'agentshield' && (
+        <AdminAgentShieldTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+          getToken={async () => (isAdmin ? getIdToken() : adminPasscodeToken)}
         />
       )}
 

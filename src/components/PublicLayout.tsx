@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 export type PublicRoute =
   | 'home'
+  | 'product'
   | 'features'
   | 'pricing'
   | 'about'
@@ -35,6 +36,8 @@ export function PublicLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems: Array<{ route: PublicRoute; label: string }> = [
+    { route: 'home', label: 'Home' },
+    { route: 'product', label: 'Product' },
     { route: 'features', label: 'Features' },
     { route: 'pricing', label: 'Pricing' },
     { route: 'about', label: 'About' },
@@ -72,7 +75,7 @@ export function PublicLayout({
             </span>
           </motion.button>
 
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium">
             {navItems.map((item) => (
               <button
                 key={item.route}
@@ -186,6 +189,12 @@ export function PublicLayout({
           </div>
           <div className="space-y-2.5 text-sm">
             <p className="font-medium text-slate-200">Platform</p>
+            <button type="button" onClick={() => handleNav('home')} className="block text-slate-400 hover:text-white transition-colors">
+              Home
+            </button>
+            <button type="button" onClick={() => handleNav('product')} className="block text-slate-400 hover:text-white transition-colors">
+              Product
+            </button>
             <button type="button" onClick={() => handleNav('features')} className="block text-slate-400 hover:text-white transition-colors">
               Features
             </button>

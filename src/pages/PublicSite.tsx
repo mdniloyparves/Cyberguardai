@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, CreditCard, FileCheck2, Link2, MailWarning, Shield, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Shield, ShieldCheck } from 'lucide-react';
 import {
   CONTACT_EMAIL,
   SUBSCRIPTION_PLANS,
@@ -63,10 +63,12 @@ export function HomePage({
   onNavigate,
   onOpenCheckout,
   onOpenDemo,
+  onOpenAgentShield,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: () => void;
   onOpenDemo?: () => void;
+  onOpenAgentShield?: () => void;
 }) {
   const { user } = useAuth();
 
@@ -197,6 +199,71 @@ export function HomePage({
           </div>
           </RevealBlock>
         </div>
+      </section>
+
+      {/* AgentShield AI Intro Section */}
+      <section className="max-w-7xl mx-auto px-6 py-16 border-t border-[#16243d]">
+        <RevealBlock className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-8 lg:p-10 space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-center gap-3">
+                <Cpu className="w-6 h-6 text-blue-400 shrink-0" />
+                <div>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    AgentShield AI
+                  </h2>
+                  <p className="text-sm lg:text-base text-slate-300 mt-1">
+                    Provides step-by-step security, monitoring, and access control for AI agents.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => (onOpenAgentShield ? onOpenAgentShield() : onNavigate('product'))}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors cursor-pointer"
+              >
+                <span>Open AgentShield AI</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('product')}
+                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 rounded-md transition-colors cursor-pointer"
+              >
+                View Product Details
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6 border-t border-[#16243d]">
+            <div className="space-y-1.5">
+              <p className="text-xs font-mono text-blue-400">STEP 01</p>
+              <h3 className="text-sm font-semibold text-white">Discover &amp; Inventory</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Register each AI agent, environment, framework, and allowed tool list with
+                least-privilege permission scopes.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-mono text-blue-400">STEP 02</p>
+              <h3 className="text-sm font-semibold text-white">Monitor &amp; Scan</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Screen prompts, tool calls, and outputs for prompt injection, unauthorized tool
+                access, and sensitive data leakage.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-mono text-blue-400">STEP 03</p>
+              <h3 className="text-sm font-semibold text-white">Control &amp; Respond</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Enforce role and quota guardrails, triage high-risk alerts, and export timestamped
+                reports and audit logs.
+              </p>
+            </div>
+          </div>
+        </RevealBlock>
       </section>
 
       {/* Capabilities Asymmetric Bento */}

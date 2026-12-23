@@ -9,6 +9,7 @@ import { SubscriptionCheckoutModal } from './components/SubscriptionCheckoutModa
 import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
+import { AgentShieldPage } from './pages/AgentShieldPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { AuthPage } from './pages/AuthPages';
 import { DashboardLayout, type DashboardRoute } from './pages/DashboardLayout';
@@ -26,6 +27,7 @@ import {
   PrivacyPolicyPage,
   TermsOfServicePage,
 } from './pages/PublicSite';
+import { ProductPage } from './pages/ProductPage';
 import { PromoVideoPage } from './pages/PromoVideoPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ScanHistoryPage, type AssistantExplainPayload } from './pages/ScanHistoryPage';
@@ -35,16 +37,47 @@ import { SettingsBillingPage } from './pages/SettingsBillingPage';
 import { ThreatCenterPage } from './pages/ThreatCenterPage';
 import { UrlScannerPage } from './pages/UrlScannerPage';
 
+import {
+  buildDashboardPath,
+  buildPublicPath,
+  parseAppPath,
+  type AgentShieldTab,
+} from './lib/routing';
+
 function AppRouter() {
-  const { user, authReady } = useAuth();
+  const { user, authReady, isAdmin } = useAuth();
+  const [initialParsed] = useState(() =>
+    parseAppPath(typeof window !== 'undefined' ? window.location.pathname : '/'),
+  );
   const [surface, setSurface] = useState<'public' | 'dashboard'>('public');
-  const [publicRoute, setPublicRoute] = useState<PublicRoute>('home');
-  const [dashboardRoute, setDashboardRoute] = useState<DashboardRoute>('overview');
+  const [publicRoute, setPublicRoute] = useState<PublicRoute>(() =>
+    initialParsed.kind === 'public'
+      ? initialParsed.route
+      : initialParsed.kind === 'dashboard'
+        ? 'login'
+        : 'home',
+  );
+  const [dashboardRoute, setDashboardRoute] = useState<DashboardRoute>(() =>
+    initialParsed.kind === 'dashboard' ? initialParsed.route : 'overview',
+  );
+  const [agentShieldTab, setAgentShieldTab] = useState<AgentShieldTab>(() =>
+    initialParsed.kind === 'dashboard' && initialParsed.agentShieldTab
+      ? initialParsed.agentShieldTab
+      : 'overview',
+  );
+  const [pendingDashboardTarget, setPendingDashboardTarget] = useState<{
+    route: DashboardRoute;
+    tab: AgentShieldTab;
+  } | null>(() =>
+    initialParsed.kind === 'dashboard'
+      ? { route: initialParsed.route, tab: initialParsed.agentShieldTab ?? 'overview' }
+      : null,
+  );
   const [pendingUrl, setPendingUrl] = useState<string>('');
   const [pendingAssistantContext, setPendingAssistantContext] =
     useState<AssistantExplainPayload | null>(null);
   const [isSecretAdminPath, setIsSecretAdminPath] = useState(
-    () => typeof window !== 'undefined' && window.location.pathname === '/admin',
+    () => initialParsed.kind === 'admin',
   );
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState<PlanId>('pro');
@@ -55,34 +88,132 @@ function AppRouter() {
     setCheckoutOpen(true);
   };
 
+  const pushUrl = (nextPath: string, replace = false) => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname === nextPath) return;
+    if (replace) {
+      window.history.replaceState({}, '', nextPath);
+    } else {
+      window.history.pushState({}, '', nextPath);
+    }
+  };
+
+  // Resolve pending dashboard/AgentShield route once authentication state finishes loading
   useEffect(() => {
-    const syncPath = () => setIsSecretAdminPath(window.location.pathname === '/admin');
+    if (!authReady || isSecretAdminPath) return;
+
+    if (user && pendingDashboardTarget) {
+      const target = pendingDashboardTarget;
+      setPendingDashboardTarget(null);
+      setDashboardRoute(target.route);
+      if (target.route === 'agentshield') {
+        setAgentShieldTab(target.tab);
+      }
+      setSurface('dashboard');
+      if (target.route !== 'admin') {
+        pushUrl(buildDashboardPath(target.route, target.tab), true);
+      }
+      return;
+    }
+
+    if (!user && surface === 'dashboard') {
+      setPendingDashboardTarget({ route: dashboardRoute, tab: agentShieldTab });
+      setSurface('public');
+      setPublicRoute('login');
+    }
+  }, [authReady, user, isSecretAdminPath, pendingDashboardTarget, surface, dashboardRoute, agentShieldTab]);
+
+  // Sync browser Back/Forward navigation across public, dashboard, AgentShield tabs, and /admin
+  useEffect(() => {
+    const syncPath = () => {
+      const parsed = parseAppPath(window.location.pathname);
+      if (parsed.kind === 'admin') {
+        setIsSecretAdminPath(true);
+        return;
+      }
+      setIsSecretAdminPath(false);
+      if (parsed.kind === 'dashboard') {
+        const nextTab = parsed.agentShieldTab ?? 'overview';
+        if (user) {
+          setPendingDashboardTarget(null);
+          setDashboardRoute(parsed.route);
+          if (parsed.route === 'agentshield') {
+            setAgentShieldTab(nextTab);
+          }
+          setSurface('dashboard');
+        } else {
+          setPendingDashboardTarget({ route: parsed.route, tab: nextTab });
+          setPublicRoute('login');
+          setSurface('public');
+        }
+        return;
+      }
+      setPendingDashboardTarget(null);
+      setPublicRoute(parsed.route);
+      setSurface('public');
+    };
     window.addEventListener('popstate', syncPath);
     return () => window.removeEventListener('popstate', syncPath);
-  }, []);
+  }, [user]);
+
+  const navigateDashboard = (route: DashboardRoute, tabOverride?: AgentShieldTab) => {
+    if (route === 'admin') {
+      if (!isAdmin) return;
+      setDashboardRoute('admin');
+      return;
+    }
+    const nextTab =
+      route === 'agentshield' ? (tabOverride ?? agentShieldTab) : agentShieldTab;
+    if (route === 'agentshield' && tabOverride) {
+      setAgentShieldTab(tabOverride);
+    }
+    setDashboardRoute(route);
+    setSurface('dashboard');
+    pushUrl(buildDashboardPath(route, nextTab));
+  };
+
+  const handleAgentShieldTabChange = (nextTab: AgentShieldTab) => {
+    setAgentShieldTab(nextTab);
+    if (surface === 'dashboard' && dashboardRoute === 'agentshield') {
+      pushUrl(buildDashboardPath('agentshield', nextTab));
+    }
+  };
 
   const handleInspectUrl = (url: string) => {
     setPendingUrl(url);
-    setDashboardRoute('url-scanner');
+    navigateDashboard('url-scanner');
   };
 
   const handleExplainInAssistant = (payload: AssistantExplainPayload) => {
     setPendingAssistantContext(payload);
-    setDashboardRoute('assistant');
+    navigateDashboard('assistant');
   };
 
   const navigatePublic = (target: PublicRoute | 'dashboard') => {
     if (target === 'dashboard') {
       if (user) {
+        const nextRoute = pendingDashboardTarget?.route ?? dashboardRoute;
+        const nextTab = pendingDashboardTarget?.tab ?? agentShieldTab;
+        setPendingDashboardTarget(null);
+        setDashboardRoute(nextRoute);
+        if (nextRoute === 'agentshield') {
+          setAgentShieldTab(nextTab);
+        }
         setSurface('dashboard');
+        if (nextRoute !== 'admin') {
+          pushUrl(buildDashboardPath(nextRoute, nextTab));
+        }
       } else {
         setPublicRoute('login');
         setSurface('public');
+        pushUrl(buildPublicPath('login'));
       }
       return;
     }
+    setPendingDashboardTarget(null);
     setPublicRoute(target);
     setSurface('public');
+    pushUrl(buildPublicPath(target));
   };
 
   if (!authReady) {
@@ -98,8 +229,9 @@ function AppRouter() {
     return (
       <SecretAdminRoute
         onExitToSite={() => {
-          window.history.pushState({}, '', '/');
+          pushUrl('/');
           setIsSecretAdminPath(false);
+          setPendingDashboardTarget(null);
           setPublicRoute('home');
           setSurface('public');
         }}
@@ -112,14 +244,18 @@ function AppRouter() {
     return (
       <DashboardLayout
         currentRoute={dashboardRoute}
-        onNavigate={(r) => setDashboardRoute(r)}
+        onNavigate={(r) => navigateDashboard(r)}
         onExitToPublic={() => {
+          setPendingDashboardTarget(null);
           setPublicRoute('home');
           setSurface('public');
+          pushUrl('/');
         }}
       >
         <PageTransition transitionKey={`dash-${dashboardRoute}`}>
-          {dashboardRoute === 'overview' && <DashboardOverview onNavigate={setDashboardRoute} />}
+          {dashboardRoute === 'overview' && (
+            <DashboardOverview onNavigate={(r) => navigateDashboard(r)} />
+          )}
           {dashboardRoute === 'image-detector' && (
             <DeepfakeImagePage onExplainInAssistant={handleExplainInAssistant} />
           )}
@@ -140,6 +276,12 @@ function AppRouter() {
           {dashboardRoute === 'malware-scanner' && (
             <MalwareScannerPage onExplainInAssistant={handleExplainInAssistant} />
           )}
+          {dashboardRoute === 'agentshield' && (
+            <AgentShieldPage
+              initialTab={agentShieldTab}
+              onTabChange={handleAgentShieldTabChange}
+            />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -153,7 +295,7 @@ function AppRouter() {
           {dashboardRoute === 'reports' && <ReportsPage />}
           {dashboardRoute === 'settings' && <SettingsBillingPage />}
           {dashboardRoute === 'security' && <SecurityCenterPage />}
-          {dashboardRoute === 'admin' && <AdminPanelPage />}
+          {dashboardRoute === 'admin' && isAdmin && <AdminPanelPage />}
         </PageTransition>
       </DashboardLayout>
     );
@@ -171,6 +313,32 @@ function AppRouter() {
             onNavigate={navigatePublic}
             onOpenCheckout={() => openCheckout('pro')}
             onOpenDemo={() => setDemoOpen(true)}
+            onOpenAgentShield={() => {
+              if (user) {
+                navigateDashboard('agentshield', 'overview');
+              } else {
+                setPendingDashboardTarget({ route: 'agentshield', tab: 'overview' });
+                setPublicRoute('login');
+                setSurface('public');
+                pushUrl(buildPublicPath('login'));
+              }
+            }}
+          />
+        )}
+        {publicRoute === 'product' && (
+          <ProductPage
+            onNavigate={navigatePublic}
+            onOpenCheckout={(planId) => openCheckout(planId)}
+            onOpenAgentShield={() => {
+              if (user) {
+                navigateDashboard('agentshield', 'overview');
+              } else {
+                setPendingDashboardTarget({ route: 'agentshield', tab: 'overview' });
+                setPublicRoute('login');
+                setSurface('public');
+                pushUrl(buildPublicPath('login'));
+              }
+            }}
           />
         )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
