@@ -5,6 +5,7 @@ import type {
   ModelsCatalogResponse,
   ModelsStatusResponse,
 } from '../shared/types.ts';
+import { isValidHttpUrl } from './utils.ts';
 
 export interface MlClientConfig {
   configured: boolean;
@@ -34,16 +35,6 @@ export interface MlDetectResult {
 const HEALTH_TIMEOUT_MS = 5000;
 const STATUS_TIMEOUT_MS = 5000;
 const DETECT_TIMEOUT_MS = 25000;
-
-function isValidHttpUrl(value: string): boolean {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
 
 export function getMlClientConfig(): MlClientConfig {
   const rawEndpoint = (process.env.DEEPFAKE_IMAGE_DETECTOR_URL || '').trim();

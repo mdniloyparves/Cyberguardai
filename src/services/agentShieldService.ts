@@ -37,6 +37,12 @@ import {
   type AgentSubscriptionStatus,
 } from '../../shared/agentShield';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  clampQueryLimit,
+  isMissingIndexError,
+  sha256Hex,
+  sortByCreatedAtDesc,
+} from './firestoreService';
 
 export interface AgentShieldSubDoc {
   ownerId: string;
@@ -150,33 +156,6 @@ export interface AgentShieldAuditLogDoc {
   targetResource: string;
   details: string;
   createdAt: Timestamp | null;
-}
-
-function clampQueryLimit(maxRows: number, hardMax = 200): number {
-  if (!Number.isFinite(maxRows)) return 50;
-  return Math.min(hardMax, Math.max(1, Math.floor(maxRows)));
-}
-
-function isMissingIndexError(err: unknown): boolean {
-  const code = (err as { code?: string })?.code;
-  const msg = err instanceof Error ? err.message : String(err);
-  return code === 'failed-precondition' || msg.toLowerCase().includes('requires an index');
-}
-
-function sortByCreatedAtDesc<T extends { createdAt: Timestamp | null }>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => {
-    const ta = a.createdAt ? a.createdAt.toMillis() : 0;
-    const tb = b.createdAt ? b.createdAt.toMillis() : 0;
-    return tb - ta;
-  });
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const data = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
 }
 
 async function queryOwnerNewestFirst<T extends { id: string; createdAt: Timestamp | null }>(

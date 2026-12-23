@@ -475,48 +475,73 @@ app.post(
   requireAuth,
   requireUserScanGuard('url_scan'),
   async (req: AuthenticatedRequest, res: Response) => {
-    const parsed = urlScanSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Please provide a valid URL string (max 2,048 characters).' });
-      return;
-    }
-    const result = analyzeUrlStatically(parsed.data.url);
-    const threatIntel = await enrichUrlScanWithThreatIntel(
-      result.submittedUrl,
-      result.hostname,
-      result.syntaxValid,
-    );
-    let riskLevel = result.riskLevel;
-    const indicators = [...result.indicators];
-    if (threatIntel?.liveLookupPerformed) {
-      if (threatIntel.overallVerdict === 'malicious') {
-        riskLevel = 'critical';
-        indicators.unshift({
-          label: 'Live threat intelligence malicious match',
-          detail: threatIntel.summary,
-          severity: 'critical',
+    try {
+      const parsed = urlScanSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .type('application/json')
+          .json({ error: 'Please provide a valid URL string (max 2,048 characters).' });
+        return;
+      }
+      const result = analyzeUrlStatically(parsed.data.url);
+      const threatIntel = await enrichUrlScanWithThreatIntel(
+        result.submittedUrl,
+        result.hostname,
+        result.syntaxValid,
+      );
+      let riskLevel = result.riskLevel;
+      const indicators = [...result.indicators];
+      if (threatIntel?.liveLookupPerformed) {
+        if (threatIntel.overallVerdict === 'malicious') {
+          riskLevel = 'critical';
+          indicators.unshift({
+            label: 'Live threat intelligence malicious match',
+            detail: threatIntel.summary,
+            severity: 'critical',
+          });
+        } else if (threatIntel.overallVerdict === 'suspicious' && riskLevel !== 'critical') {
+          riskLevel = 'high';
+          indicators.unshift({
+            label: 'Live threat intelligence suspicious signal',
+            detail: threatIntel.summary,
+            severity: 'high',
+          });
+        } else if (threatIntel.overallVerdict === 'clean' && riskLevel === 'inconclusive') {
+          riskLevel = 'low';
+        }
+      }
+      const engineProvenance: EngineProvenance = threatIntel?.liveLookupPerformed
+        ? 'live_threat_intel'
+        : 'deterministic_static';
+      res.status(200).type('application/json').json({
+        ...result,
+        riskLevel,
+        indicators,
+        threatIntel,
+        engineProvenance,
+      });
+    } catch (err) {
+      const reqCtx = req as RequestWithContext;
+      const message = err instanceof Error ? err.message : String(err);
+      captureServerError({
+        requestId: reqCtx.requestId || 'unknown',
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: 500,
+        message,
+      });
+      logger.error('url_scan_handler_failed', {
+        requestId: reqCtx.requestId,
+        error: message,
+      });
+      if (!res.headersSent) {
+        res.status(500).type('application/json').json({
+          error: 'Unable to complete static URL analysis right now. Please try again.',
+          requestId: reqCtx.requestId || undefined,
         });
-      } else if (threatIntel.overallVerdict === 'suspicious' && riskLevel !== 'critical') {
-        riskLevel = 'high';
-        indicators.unshift({
-          label: 'Live threat intelligence suspicious signal',
-          detail: threatIntel.summary,
-          severity: 'high',
-        });
-      } else if (threatIntel.overallVerdict === 'clean' && riskLevel === 'inconclusive') {
-        riskLevel = 'low';
       }
     }
-    const engineProvenance: EngineProvenance = threatIntel?.liveLookupPerformed
-      ? 'live_threat_intel'
-      : 'deterministic_static';
-    res.json({
-      ...result,
-      riskLevel,
-      indicators,
-      threatIntel,
-      engineProvenance,
-    });
   },
 );
 
@@ -530,18 +555,32 @@ const demoPhishingSchema = z.object({
 });
 
 app.post('/api/demo/url-scan', sensitiveLimiter, (req: Request, res: Response) => {
-  const parsed = urlScanSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Please provide a valid URL string (max 2,048 characters).' });
-    return;
+  try {
+    const parsed = urlScanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .type('application/json')
+        .json({ error: 'Please provide a valid URL string (max 2,048 characters).' });
+      return;
+    }
+    const result = analyzeUrlStatically(parsed.data.url);
+    res.status(200).type('application/json').json({
+      ...result,
+      demoMode: true,
+      engineProvenance: 'demo_static' as EngineProvenance,
+      sourceLabel: 'Zero-SSRF Static Lexical Demo (No URL fetched, no live threat feed)',
+    });
+  } catch (err) {
+    logger.error('demo_url_scan_failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    if (!res.headersSent) {
+      res.status(500).type('application/json').json({
+        error: 'Unable to complete demo URL analysis right now. Please try again.',
+      });
+    }
   }
-  const result = analyzeUrlStatically(parsed.data.url);
-  res.json({
-    ...result,
-    demoMode: true,
-    engineProvenance: 'demo_static' as EngineProvenance,
-    sourceLabel: 'Zero-SSRF Static Lexical Demo (No URL fetched, no live threat feed)',
-  });
 });
 
 const DEMO_PHISHING_PATTERNS: Array<{
@@ -2870,20 +2909,24 @@ app.all('/api/*', (req: RequestWithContext, res: Response) => {
 
 // Multer, malformed JSON & global error handling (never leak stack traces)
 app.use((err: unknown, req: RequestWithContext, res: Response, next: NextFunction) => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(413).json({
+      res.status(413).type('application/json').json({
         error: 'Uploaded file exceeds the allowed size limit.',
         requestId: req.requestId,
       });
       return;
     }
-    res.status(400).json({ error: 'Invalid file upload request.', requestId: req.requestId });
+    res.status(400).type('application/json').json({ error: 'Invalid file upload request.', requestId: req.requestId });
     return;
   }
   const parseErr = err as { type?: string; status?: number };
   if (err instanceof SyntaxError && (parseErr.type === 'entity.parse.failed' || parseErr.status === 400)) {
-    res.status(400).json({ error: 'Invalid JSON request body.', requestId: req.requestId });
+    res.status(400).type('application/json').json({ error: 'Invalid JSON request body.', requestId: req.requestId });
     return;
   }
   if (err) {
@@ -2901,7 +2944,7 @@ app.use((err: unknown, req: RequestWithContext, res: Response, next: NextFunctio
       route: req.originalUrl.split('?')[0],
       error: message,
     });
-    res.status(500).json({
+    res.status(500).type('application/json').json({
       error: 'An unexpected server error occurred.',
       requestId: req.requestId,
     });

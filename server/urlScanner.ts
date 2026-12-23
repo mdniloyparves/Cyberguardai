@@ -15,6 +15,46 @@ const BRAND_LURE_KEYWORDS = [
 ];
 
 const IPV4_REGEX = /^(\d{1,3}\.){3}\d{1,3}$/;
+const SCHEMELESS_HOST_REGEX =
+  /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\]|(?:[a-z0-9\u00a1-\uffff](?:[a-z0-9\u00a1-\uffff-]{0,61}[a-z0-9\u00a1-\uffff])?\.)+[a-z0-9\u00a1-\uffff-]{2,63})(?::\d{1,5})?(?:[/?#].*)?$/i;
+
+function isValidIpv4Host(hostname: string): boolean {
+  if (!IPV4_REGEX.test(hostname)) return false;
+  return hostname.split('.').every((octet) => {
+    const n = Number(octet);
+    return Number.isInteger(n) && n >= 0 && n <= 255;
+  });
+}
+
+function isLocalOrPrivateHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  if (lower === 'localhost' || lower.endsWith('.localhost')) return true;
+  if (lower.startsWith('[')) {
+    const inner = lower.slice(1, -1);
+    return (
+      inner === '::1' ||
+      inner === '0:0:0:0:0:0:0:1' ||
+      inner === '::' ||
+      inner.startsWith('fe80:') ||
+      inner.startsWith('fc') ||
+      inner.startsWith('fd') ||
+      inner.startsWith('::ffff:127.') ||
+      inner.startsWith('::ffff:10.') ||
+      inner.startsWith('::ffff:192.168.') ||
+      inner.startsWith('::ffff:169.254.') ||
+      /^::ffff:172\.(1[6-9]|2\d|3[0-1])\./.test(inner)
+    );
+  }
+  return (
+    lower.startsWith('0.') ||
+    lower.startsWith('127.') ||
+    lower.startsWith('10.') ||
+    lower.startsWith('192.168.') ||
+    lower.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(lower) ||
+    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(lower)
+  );
+}
 
 export interface StaticUrlAnalysisResult {
   submittedUrl: string;
@@ -30,7 +70,8 @@ export interface StaticUrlAnalysisResult {
 }
 
 export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult {
-  const submittedUrl = rawInput.trim().slice(0, 2048);
+  const safeRaw = typeof rawInput === 'string' ? rawInput : String(rawInput ?? '');
+  const submittedUrl = safeRaw.trim().slice(0, 2048);
   const intel = getThreatIntelAdapter();
   const indicators: IndicatorFinding[] = [];
   const recommendations: string[] = [];
@@ -50,18 +91,16 @@ export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult 
     };
   }
 
-  // Block dangerous non-HTTP schemes immediately (never execute or fetch)
-  const lower = submittedUrl.toLowerCase();
-  if (
-    lower.startsWith('javascript:') ||
-    lower.startsWith('data:') ||
-    lower.startsWith('vbscript:') ||
-    lower.startsWith('file:')
-  ) {
+  // Block dangerous non-HTTP schemes immediately (strip ASCII control/whitespace to catch obfuscation)
+  const compactLower = submittedUrl.replace(/[\x00-\x1f\x7f\s]+/g, '').toLowerCase();
+  const dangerousScheme = ['javascript:', 'data:', 'vbscript:', 'file:'].find((prefix) =>
+    compactLower.startsWith(prefix),
+  );
+  if (dangerousScheme) {
     return {
       submittedUrl,
       syntaxValid: false,
-      protocol: lower.split(':')[0] + ':',
+      protocol: dangerousScheme,
       hostname: '',
       threatProviderConnected: intel.connected,
       threatProviderStatus: intel.statusMessage,
@@ -70,7 +109,7 @@ export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult 
       indicators: [
         {
           label: 'Executable or local scheme detected',
-          detail: `The scheme "${lower.split(':')[0]}:" can execute scripts or access local resources and should never be opened from untrusted messages.`,
+          detail: `The scheme "${dangerousScheme}" can execute scripts or access local resources and should never be opened from untrusted messages.`,
           severity: 'critical',
         },
       ],
@@ -81,9 +120,24 @@ export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult 
     };
   }
 
+  // Allow valid scheme-less domains/hosts (e.g. "example.com" or "sub.example.com:8443/path")
+  const hasExplicitScheme = submittedUrl.includes('://');
+  const looksLikeNonWebScheme =
+    !hasExplicitScheme &&
+    /^[a-z][a-z0-9+.-]*:/i.test(submittedUrl) &&
+    !/^[a-z0-9.-]+:\d{1,5}(?:[/?#]|$)/i.test(submittedUrl) &&
+    !/^\[[0-9a-f:.]+\](?::\d{1,5})?(?:[/?#]|$)/i.test(submittedUrl);
+
+  let schemeOmitted = false;
+  let urlToParse = submittedUrl;
+  if (!hasExplicitScheme && !looksLikeNonWebScheme && SCHEMELESS_HOST_REGEX.test(submittedUrl)) {
+    urlToParse = `https://${submittedUrl}`;
+    schemeOmitted = true;
+  }
+
   let parsed: URL;
   try {
-    parsed = new URL(submittedUrl);
+    parsed = new URL(urlToParse);
   } catch {
     return {
       submittedUrl,
@@ -108,6 +162,14 @@ export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult 
   const protocol = parsed.protocol.toLowerCase();
   const hostname = parsed.hostname.toLowerCase();
   let weight = 0;
+
+  if (schemeOmitted) {
+    indicators.push({
+      label: 'Scheme omitted (analyzed as HTTPS)',
+      detail: 'No protocol prefix was entered, so static syntax and lexical analysis defaulted to https:// without connecting to the host.',
+      severity: 'info',
+    });
+  }
 
   if (protocol !== 'https:' && protocol !== 'http:') {
     weight += 3;
@@ -138,15 +200,9 @@ export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult 
   }
 
   // IP literal & private/loopback ranges
-  if (IPV4_REGEX.test(hostname) || hostname.startsWith('[') || hostname === 'localhost') {
+  if (isValidIpv4Host(hostname) || hostname.startsWith('[') || hostname === 'localhost' || hostname.endsWith('.localhost')) {
     weight += 2;
-    const isLocalOrPrivate =
-      hostname === 'localhost' ||
-      hostname.startsWith('127.') ||
-      hostname.startsWith('10.') ||
-      hostname.startsWith('192.168.') ||
-      hostname.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname);
+    const isLocalOrPrivate = isLocalOrPrivateHost(hostname);
 
     indicators.push({
       label: isLocalOrPrivate ? 'Internal or loopback address target' : 'Direct IP address host',
@@ -265,7 +321,7 @@ export function analyzeUrlStatically(rawInput: string): StaticUrlAnalysisResult 
     recommendations.push('Do not download or run executable files referenced inside unsolicited messages.');
   }
 
-  if (indicators.length === 0) {
+  if (indicators.every((i) => i.severity === 'info')) {
     indicators.push({
       label: 'No static lexical anomalies found',
       detail:

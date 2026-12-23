@@ -215,9 +215,13 @@ export async function enrichUrlScanWithThreatIntel(
   syntaxValid: boolean,
 ): Promise<ThreatIntelLookupResponse | null> {
   if (!syntaxValid || !hostname) return null;
-  const tiStatus = getThreatIntelProvidersStatus();
-  if (!tiStatus.anyConfigured) return null;
-  return lookupThreatIndicator(submittedUrl);
+  try {
+    const tiStatus = getThreatIntelProvidersStatus();
+    if (!tiStatus.anyConfigured) return null;
+    return await lookupThreatIndicator(submittedUrl);
+  } catch {
+    return null;
+  }
 }
 
 export function extractImageForensicSummary(buffer: Buffer) {

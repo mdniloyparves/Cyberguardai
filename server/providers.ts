@@ -13,6 +13,7 @@ import { getContactEnvConfig } from './contactSecurity.ts';
 import { isGeminiConfigured } from './gemini.ts';
 import { getMlClientConfig, mlServiceClient } from './mlClient.ts';
 import { getThreatIntelProvidersStatus } from './threatIntel.ts';
+import { isValidHttpUrl } from './utils.ts';
 
 export interface DeepfakeImageDetectorAdapter {
   readonly connected: boolean;
@@ -72,16 +73,6 @@ export interface PaymentProviderAdapter {
   readonly receiverEmail: string;
   readonly verificationMode: 'manual_transaction_id';
   readonly statusMessage: string;
-}
-
-function isValidHttpUrl(value: string): boolean {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
 }
 
 export function isFirebaseConfigPresent(): boolean {

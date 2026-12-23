@@ -11,6 +11,7 @@ import {
 } from '../shared/billingPolicy.ts';
 import { SUBSCRIPTION_PLANS, type PlanId } from '../shared/types.ts';
 import { getContactEnvConfig, isValidSafeWebhookUrl } from './contactSecurity.ts';
+import { escapeHtml } from './utils.ts';
 
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 const MIN_SECRET_LENGTH = 16;
@@ -507,15 +508,6 @@ export function computeMonthlyResetResult(sub: BillingSubscriptionSnapshot, now 
     computedAt: now.toISOString(),
     suggestedNextPeriodEnd: computeNextPeriodEndIso(now),
   };
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 export interface AirtmNotifyResult {

@@ -526,20 +526,20 @@ export async function createScanRecordAndDetail(params: {
   return { scanId, reportId: scanId };
 }
 
-function sortByCreatedAtDesc<T extends { createdAt: Timestamp | null }>(rows: T[]): T[] {
-  return rows.sort((a, b) => {
+export function sortByCreatedAtDesc<T extends { createdAt: Timestamp | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => {
     const aMs = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
     const bMs = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
     return bMs - aMs;
   });
 }
 
-function clampQueryLimit(maxRows: number, hardMax = 200): number {
+export function clampQueryLimit(maxRows: number, hardMax = 200): number {
   if (!Number.isFinite(maxRows)) return 50;
   return Math.min(hardMax, Math.max(1, Math.floor(maxRows)));
 }
 
-function isMissingIndexError(err: unknown): boolean {
+export function isMissingIndexError(err: unknown): boolean {
   const code = (err as { code?: string })?.code;
   const msg = err instanceof Error ? err.message : String(err);
   return code === 'failed-precondition' || msg.toLowerCase().includes('requires an index');

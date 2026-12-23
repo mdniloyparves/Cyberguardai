@@ -216,6 +216,17 @@ function AppRouter() {
     pushUrl(buildPublicPath(target));
   };
 
+  const openAgentShield = () => {
+    if (user) {
+      navigateDashboard('agentshield', 'overview');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'agentshield', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#050a14] text-slate-300 flex items-center justify-center">
@@ -313,32 +324,14 @@ function AppRouter() {
             onNavigate={navigatePublic}
             onOpenCheckout={() => openCheckout('pro')}
             onOpenDemo={() => setDemoOpen(true)}
-            onOpenAgentShield={() => {
-              if (user) {
-                navigateDashboard('agentshield', 'overview');
-              } else {
-                setPendingDashboardTarget({ route: 'agentshield', tab: 'overview' });
-                setPublicRoute('login');
-                setSurface('public');
-                pushUrl(buildPublicPath('login'));
-              }
-            }}
+            onOpenAgentShield={openAgentShield}
           />
         )}
         {publicRoute === 'product' && (
           <ProductPage
             onNavigate={navigatePublic}
             onOpenCheckout={(planId) => openCheckout(planId)}
-            onOpenAgentShield={() => {
-              if (user) {
-                navigateDashboard('agentshield', 'overview');
-              } else {
-                setPendingDashboardTarget({ route: 'agentshield', tab: 'overview' });
-                setPublicRoute('login');
-                setSurface('public');
-                pushUrl(buildPublicPath('login'));
-              }
-            }}
+            onOpenAgentShield={openAgentShield}
           />
         )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}

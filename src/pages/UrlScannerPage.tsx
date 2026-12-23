@@ -10,6 +10,7 @@ import type {
 import { ScannerReticle } from '../components/MotionGraphics';
 import { RiskLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
+import { parseJsonResponse } from '../lib/http';
 import { assertScanQuotaAvailable, createScanRecordAndDetail } from '../services/firestoreService';
 import type { AssistantExplainPayload } from './ScanHistoryPage';
 
@@ -74,44 +75,53 @@ export function UrlScannerPage({
         },
         body: JSON.stringify({ url: urlInput.trim() }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'URL triage failed.');
+      const data = await parseJsonResponse<UrlScanResponse>(res, 'URL triage failed.');
+      if (
+        !data ||
+        typeof data !== 'object' ||
+        typeof data.submittedUrl !== 'string' ||
+        !Array.isArray(data.indicators) ||
+        !Array.isArray(data.recommendations)
+      ) {
+        throw new Error('The server returned an incomplete URL analysis result. Please try again.');
       }
 
-      const typed = data as UrlScanResponse;
-      setResult(typed);
+      setResult(data);
 
       await createScanRecordAndDetail({
         ownerId: user.uid,
         actorEmail: user.email || '',
         scanType: 'url_scan',
-        targetLabel: typed.hostname || typed.submittedUrl.slice(0, 120),
-        riskLevel: typed.riskLevel,
-        engineStatus: typed.threatProviderConnected ? 'completed' : 'preliminary_only',
-        summary: `Static URL triage for ${typed.hostname || typed.submittedUrl}. ${typed.indicators.length} finding(s). ${typed.threatProviderStatus}`,
+        targetLabel: data.hostname || data.submittedUrl.slice(0, 120),
+        riskLevel: data.riskLevel,
+        engineStatus: data.threatProviderConnected ? 'completed' : 'preliminary_only',
+        summary: `Static URL triage for ${data.hostname || data.submittedUrl}. ${data.indicators.length} finding(s). ${data.threatProviderStatus}`,
         detailCollection: 'url_scans',
         detailPayload: {
-          submittedUrl: typed.submittedUrl,
-          hostname: typed.hostname,
-          protocol: typed.protocol,
-          syntaxValid: typed.syntaxValid,
-          threatProviderConnected: typed.threatProviderConnected,
-          threatProviderStatus: typed.threatProviderStatus,
-          riskLevel: typed.riskLevel,
-          indicators: typed.indicators,
-          recommendations: typed.recommendations,
+          submittedUrl: data.submittedUrl,
+          hostname: data.hostname,
+          protocol: data.protocol,
+          syntaxValid: data.syntaxValid,
+          threatProviderConnected: data.threatProviderConnected,
+          threatProviderStatus: data.threatProviderStatus,
+          riskLevel: data.riskLevel,
+          indicators: data.indicators,
+          recommendations: data.recommendations,
         },
-        reportTitle: `URL Triage Report — ${typed.hostname || 'Submitted URI'}`,
-        reportFindings: typed.indicators,
-        reportRecommendations: typed.recommendations,
+        reportTitle: `URL Triage Report — ${data.hostname || 'Submitted URI'}`,
+        reportFindings: data.indicators,
+        reportRecommendations: data.recommendations,
         reportLimitations:
           'CyberGuard AI never fetches, opens, or follows redirects to submitted URLs to prevent SSRF. Live domain reputation requires a connected Threat Intelligence API.',
       });
       setSavedNotice(true);
       await refreshUserData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to scan URL.');
+      if (err instanceof SyntaxError) {
+        setError('Received an unexpected response from the server. Please try again.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to scan URL.');
+      }
     } finally {
       setLoading(false);
     }

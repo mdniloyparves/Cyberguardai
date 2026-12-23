@@ -1,15 +1,15 @@
 // server.ts
 import "dotenv/config";
-import crypto8 from "crypto";
-import fs3 from "fs";
-import path4 from "path";
+import crypto10 from "crypto";
+import fs4 from "fs";
+import path5 from "path";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { z as z2 } from "zod";
 
 // server/auth.ts
-import crypto2 from "crypto";
+import crypto3 from "crypto";
 import fs from "fs";
 import path from "path";
 
@@ -640,6 +640,27 @@ function sweepEnterpriseSecurityState(nowMs = Date.now()) {
   return { prunedSessions };
 }
 
+// server/utils.ts
+import crypto2 from "node:crypto";
+function escapeHtml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function safeEqualStrings(a, b) {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto2.timingSafeEqual(bufA, bufB);
+}
+function isValidHttpUrl(value) {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 // server/auth.ts
 var CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 var PASSCODE_TOKEN_PREFIX = "adm.";
@@ -657,7 +678,7 @@ var DEFAULT_ADMIN_EMAILS = [
   "growbizaiautomation@gmail.com",
   "niloyparves69@gmail.com"
 ];
-var ADMIN_SESSION_SECRET = (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto2.randomBytes(32).toString("hex");
+var ADMIN_SESSION_SECRET = (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto3.randomBytes(32).toString("hex");
 function getEnvAdminPassword() {
   return (process.env.ADMIN_PANEL_PASSWORD || "").trim();
 }
@@ -673,17 +694,11 @@ function getAdminPasscodeStatus() {
     policySatisfied: isStrongAdminPassword(envPass)
   };
 }
-function safeEqualStrings(a, b) {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return crypto2.timingSafeEqual(bufA, bufB);
-}
 function verifyAdminPasscode(password) {
   const envPass = getEnvAdminPassword();
   if (!isStrongAdminPassword(envPass)) return false;
-  const a = crypto2.createHash("sha256").update(password).digest("hex");
-  const b = crypto2.createHash("sha256").update(envPass).digest("hex");
+  const a = crypto3.createHash("sha256").update(password).digest("hex");
+  const b = crypto3.createHash("sha256").update(envPass).digest("hex");
   return safeEqualStrings(a, b);
 }
 function mintAdminPasscodeToken() {
@@ -697,7 +712,7 @@ function mintAdminPasscodeToken() {
     }),
     "utf8"
   ).toString("base64url");
-  const sig = crypto2.createHmac("sha256", ADMIN_SESSION_SECRET).update(payload).digest("base64url");
+  const sig = crypto3.createHmac("sha256", ADMIN_SESSION_SECRET).update(payload).digest("base64url");
   return `${PASSCODE_TOKEN_PREFIX}${payload}.${sig}`;
 }
 function verifyAdminPasscodeToken(token) {
@@ -706,7 +721,7 @@ function verifyAdminPasscodeToken(token) {
   const parts = body.split(".");
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
-  const expectedSig = crypto2.createHmac("sha256", ADMIN_SESSION_SECRET).update(payloadB64).digest("base64url");
+  const expectedSig = crypto3.createHmac("sha256", ADMIN_SESSION_SECRET).update(payloadB64).digest("base64url");
   if (!safeEqualStrings(sigB64, expectedSig)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
@@ -800,7 +815,7 @@ async function verifyFirebaseIdToken(token) {
   if (!certPem) {
     throw new Error("Token signing key not recognized.");
   }
-  const verifier = crypto2.createVerify("RSA-SHA256");
+  const verifier = crypto3.createVerify("RSA-SHA256");
   verifier.update(`${headerB64}.${payloadB64}`);
   verifier.end();
   const isValidSig = verifier.verify(certPem, base64UrlDecode(sigB64));
@@ -904,7 +919,9 @@ async function requireAdminAuth(req, res, next) {
 }
 
 // server/contactSecurity.ts
-import crypto3 from "crypto";
+import crypto4 from "crypto";
+import dns from "node:dns";
+import https from "node:https";
 import net from "net";
 import { z } from "zod";
 
@@ -1004,7 +1021,7 @@ var SUBSCRIPTION_PLANS = {
 };
 
 // server/contactSecurity.ts
-var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto3.randomBytes(32).toString("hex");
+var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto4.randomBytes(32).toString("hex");
 var CHALLENGE_TTL_MS = 2 * 60 * 60 * 1e3;
 var MIN_HUMAN_SUBMIT_MS = 2500;
 var RECEIPT_TTL_MS = 10 * 60 * 1e3;
@@ -1038,17 +1055,11 @@ function pruneReceipts(now) {
     if (rec.expiresAt <= now || rec.consumed) pendingReceipts.delete(k);
   }
 }
-function safeEqualStrings2(a, b) {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return crypto3.timingSafeEqual(bufA, bufB);
-}
 function signPayload(payloadB64) {
-  return crypto3.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
+  return crypto4.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
 }
 function sha256Hex(input) {
-  return crypto3.createHash("sha256").update(input, "utf8").digest("hex");
+  return crypto4.createHash("sha256").update(input, "utf8").digest("hex");
 }
 function getContactEnvConfig() {
   const turnstileSiteKey = (process.env.VITE_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || "").trim();
@@ -1072,24 +1083,122 @@ function getContactEnvConfig() {
     notificationConfigured
   };
 }
-function isPrivateOrBlockedHost(hostname) {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host === "metadata.google.internal" || host.endsWith(".local") || host.endsWith(".internal")) {
-    return true;
+function parseNonCanonicalIpv4(hostname) {
+  const host = hostname.trim().toLowerCase();
+  if (/^\d+$/.test(host)) {
+    const n = Number(host);
+    if (Number.isInteger(n) && n >= 0 && n <= 4294967295) {
+      return [
+        n >>> 24 & 255,
+        n >>> 16 & 255,
+        n >>> 8 & 255,
+        n & 255
+      ].join(".");
+    }
+    return null;
   }
-  const ipVersion = net.isIP(host);
-  if (ipVersion === 4) {
-    const parts = host.split(".").map(Number);
-    if (parts[0] === 10 || parts[0] === 127 || parts[0] === 0) return true;
+  if (/^0x[0-9a-f]+$/.test(host)) {
+    const n = Number.parseInt(host, 16);
+    if (Number.isInteger(n) && n >= 0 && n <= 4294967295) {
+      return [
+        n >>> 24 & 255,
+        n >>> 16 & 255,
+        n >>> 8 & 255,
+        n & 255
+      ].join(".");
+    }
+    return null;
+  }
+  if (/^[0-9a-fx]+(?:\.[0-9a-fx]+){1,3}$/.test(host)) {
+    const rawParts = host.split(".");
+    const parsedParts = [];
+    for (const part of rawParts) {
+      let val;
+      if (/^0x[0-9a-f]+$/.test(part)) val = Number.parseInt(part, 16);
+      else if (/^0[0-7]+$/.test(part)) val = Number.parseInt(part, 8);
+      else if (/^\d+$/.test(part)) val = Number.parseInt(part, 10);
+      else return null;
+      if (!Number.isFinite(val) || val < 0) return null;
+      parsedParts.push(val);
+    }
+    if (parsedParts.length === 4) {
+      if (parsedParts.every((p) => p <= 255)) return parsedParts.join(".");
+      return null;
+    }
+    if (parsedParts.length === 3 && parsedParts[0] <= 255 && parsedParts[1] <= 255 && parsedParts[2] <= 65535) {
+      return `${parsedParts[0]}.${parsedParts[1]}.${parsedParts[2] >>> 8 & 255}.${parsedParts[2] & 255}`;
+    }
+    if (parsedParts.length === 2 && parsedParts[0] <= 255 && parsedParts[1] <= 16777215) {
+      return `${parsedParts[0]}.${parsedParts[1] >>> 16 & 255}.${parsedParts[1] >>> 8 & 255}.${parsedParts[1] & 255}`;
+    }
+  }
+  return null;
+}
+function extractEmbeddedIpv4FromIpv6(ip) {
+  const lower = ip.toLowerCase();
+  const dottedMatch = lower.match(/(?:^|:)ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (dottedMatch) return dottedMatch[1];
+  const hexMatch = lower.match(/(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexMatch) {
+    const hi = Number.parseInt(hexMatch[1], 16);
+    const lo = Number.parseInt(hexMatch[2], 16);
+    return `${hi >>> 8 & 255}.${hi & 255}.${lo >>> 8 & 255}.${lo & 255}`;
+  }
+  const nat64Dotted = lower.match(/^64:ff9b::(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (nat64Dotted) return nat64Dotted[1];
+  const nat64Hex = lower.match(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (nat64Hex) {
+    const hi = Number.parseInt(nat64Hex[1], 16);
+    const lo = Number.parseInt(nat64Hex[2], 16);
+    return `${hi >>> 8 & 255}.${hi & 255}.${lo >>> 8 & 255}.${lo & 255}`;
+  }
+  return null;
+}
+function isBlockedIpAddress(rawIp) {
+  const host = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  if (!host) return true;
+  const canonicalV4 = net.isIP(host) === 4 ? host : parseNonCanonicalIpv4(host);
+  if (canonicalV4 && net.isIP(canonicalV4) === 4) {
+    const parts = canonicalV4.split(".").map(Number);
+    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
     if (parts[0] === 169 && parts[1] === 254) return true;
     if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 192 && parts[1] === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
     if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)) return true;
+    if (parts[0] === 198 && parts[1] === 51 && parts[2] === 100) return true;
+    if (parts[0] === 203 && parts[1] === 0 && parts[2] === 113) return true;
+    if (parts[0] >= 224) return true;
     return false;
   }
-  if (ipVersion === 6) {
-    if (host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
-      return true;
+  if (net.isIP(host) === 6) {
+    if (host === "::" || host === "::1") return true;
+    if (host.startsWith("fc") || host.startsWith("fd")) return true;
+    if (/^fe[89ab][0-9a-f]?:/.test(host)) return true;
+    if (host.startsWith("ff")) return true;
+    if (host.startsWith("2001:db8:")) return true;
+    if (host.startsWith("::ffff:") || host.includes(":ffff:") || host.startsWith("64:ff9b::")) {
+      const embedded = extractEmbeddedIpv4FromIpv6(host);
+      return embedded ? isBlockedIpAddress(embedded) : true;
     }
+    if (host.startsWith("2002:")) return true;
+    return false;
+  }
+  return false;
+}
+function isPrivateOrBlockedHost(hostname) {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return true;
+  if (host === "localhost" || host === "metadata" || host === "metadata.google.internal" || host === "metadata.goog" || host === "instance-data" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".invalid")) {
+    return true;
+  }
+  if (net.isIP(host) !== 0) {
+    return isBlockedIpAddress(host);
+  }
+  const nonCanonical = parseNonCanonicalIpv4(host);
+  if (nonCanonical) {
+    return isBlockedIpAddress(nonCanonical);
   }
   return false;
 }
@@ -1098,18 +1207,96 @@ function isValidSafeWebhookUrl(raw) {
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
     if (isPrivateOrBlockedHost(parsed.hostname)) return false;
     return true;
   } catch {
     return false;
   }
 }
+async function validateWebhookDestinationWithDns(raw, lookupFn = dns.promises.lookup) {
+  if (!isValidSafeWebhookUrl(raw)) {
+    return { ok: false, reason: "Webhook URL failed HTTPS/host safety validation." };
+  }
+  const url = new URL(raw);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const ipVer = net.isIP(host);
+  if (ipVer === 4 || ipVer === 6) {
+    if (isBlockedIpAddress(host)) {
+      return { ok: false, reason: "Webhook IP address is blocked." };
+    }
+    return { ok: true, url, pinnedAddress: host, pinnedFamily: ipVer };
+  }
+  try {
+    const records = await lookupFn(host, { all: true, verbatim: true });
+    if (!Array.isArray(records) || records.length === 0) {
+      return { ok: false, reason: "Webhook hostname did not resolve." };
+    }
+    for (const rec of records) {
+      if (isBlockedIpAddress(rec.address)) {
+        return { ok: false, reason: `Webhook hostname resolved to a blocked IP range.` };
+      }
+    }
+    const primary = records[0];
+    return {
+      ok: true,
+      url,
+      pinnedAddress: primary.address,
+      pinnedFamily: primary.family === 6 ? 6 : 4
+    };
+  } catch {
+    return { ok: false, reason: "Webhook DNS resolution failed." };
+  }
+}
+async function safePinnedWebhookPost(params) {
+  const checked = await validateWebhookDestinationWithDns(params.rawUrl);
+  if (!checked.ok) {
+    throw new Error(checked.reason);
+  }
+  const payload = JSON.stringify(params.body);
+  const timeoutMs = params.timeoutMs ?? 8e3;
+  return await new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        protocol: "https:",
+        hostname: checked.url.hostname.replace(/^\[|\]$/g, ""),
+        port: checked.url.port ? Number(checked.url.port) : 443,
+        path: `${checked.url.pathname}${checked.url.search}`,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload)
+        },
+        // Pin DNS resolution to the exact pre-validated IP address
+        lookup: (_hostname, _opts, cb) => {
+          cb(null, checked.pinnedAddress, checked.pinnedFamily);
+        },
+        timeout: timeoutMs
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        res.resume();
+        if (status >= 300 && status < 400) {
+          reject(new Error("Webhook redirect blocked for SSRF safety."));
+          return;
+        }
+        resolve({ ok: status >= 200 && status < 300, status });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("Webhook request timed out."));
+    });
+    req.on("error", reject);
+    req.write(payload);
+    req.end();
+  });
+}
 function issueContactChallengeToken() {
   const payload = Buffer.from(
     JSON.stringify({
       typ: "contact_challenge",
       iat: Date.now(),
-      nonce: crypto3.randomBytes(16).toString("hex")
+      nonce: crypto4.randomBytes(16).toString("hex")
     }),
     "utf8"
   ).toString("base64url");
@@ -1133,7 +1320,7 @@ function verifyAndConsumeChallengeToken(token, now = Date.now()) {
   }
   const [payloadB64, sigB64] = parts;
   const expectedSig = signPayload(payloadB64);
-  if (!safeEqualStrings2(sigB64, expectedSig)) {
+  if (!safeEqualStrings(sigB64, expectedSig)) {
     return { ok: false, status: 400, reason: "Form security check failed. Please refresh and retry." };
   }
   let parsed;
@@ -1343,8 +1530,8 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
     if (!jwk || !jwk.n || !jwk.e) {
       return { ok: false, error: "App Check signing key not recognized." };
     }
-    const pubKey = crypto3.createPublicKey({ key: jwk, format: "jwk" });
-    const verifier = crypto3.createVerify("RSA-SHA256");
+    const pubKey = crypto4.createPublicKey({ key: jwk, format: "jwk" });
+    const verifier = crypto4.createVerify("RSA-SHA256");
     verifier.update(`${headerB64}.${payloadB64}`);
     verifier.end();
     if (!verifier.verify(pubKey, Buffer.from(sigB64, "base64url"))) {
@@ -1368,12 +1555,12 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
   }
 }
 function generateInquiryId() {
-  return `inq_${crypto3.randomBytes(12).toString("hex")}`;
+  return `inq_${crypto4.randomBytes(12).toString("hex")}`;
 }
 function issueSubmissionReceipt(params) {
   const now = Date.now();
   pruneReceipts(now);
-  const receiptId = crypto3.randomBytes(18).toString("base64url");
+  const receiptId = crypto4.randomBytes(18).toString("base64url");
   const receipt = {
     ...params,
     expiresAt: now + RECEIPT_TTL_MS,
@@ -1392,7 +1579,7 @@ function consumeSubmissionReceipt(receiptToken, inquiryId, now = Date.now()) {
     return { ok: false, status: 400, error: "Invalid submission receipt token." };
   }
   const [payloadB64, sigB64] = parts;
-  if (!safeEqualStrings2(sigB64, signPayload(payloadB64))) {
+  if (!safeEqualStrings(sigB64, signPayload(payloadB64))) {
     return { ok: false, status: 403, error: "Submission receipt verification failed." };
   }
   let parsed;
@@ -1417,9 +1604,6 @@ function consumeSubmissionReceipt(receiptToken, inquiryId, now = Date.now()) {
   }
   stored.consumed = true;
   return { ok: true, receipt: stored };
-}
-function escapeHtml(value) {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 async function dispatchContactNotificationEmail(receipt) {
   const cfg = getContactEnvConfig();
@@ -1657,15 +1841,6 @@ async function runConversationalChat(params) {
 var HEALTH_TIMEOUT_MS = 5e3;
 var STATUS_TIMEOUT_MS = 5e3;
 var DETECT_TIMEOUT_MS = 25e3;
-function isValidHttpUrl(value) {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
 function getMlClientConfig() {
   const rawEndpoint = (process.env.DEEPFAKE_IMAGE_DETECTOR_URL || "").trim();
   const endpoint = rawEndpoint.replace(/\/+$/, "");
@@ -2552,7 +2727,7 @@ import fs2 from "fs";
 import path3 from "path";
 
 // server/billing.ts
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 
 // shared/scanQuotaPolicy.ts
 var PERIOD_KEY_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
@@ -2746,7 +2921,7 @@ var processedEventIds = /* @__PURE__ */ new Map();
 var processedTransactionIds = /* @__PURE__ */ new Map();
 var notifiedAirtmTxHashes = /* @__PURE__ */ new Map();
 var billingEventLog = [];
-var ephemeralSigningKey = crypto4.randomBytes(32);
+var ephemeralSigningKey = crypto5.randomBytes(32);
 function getWebhookSecret() {
   const raw = (process.env.PAYMENT_PROVIDER_WEBHOOK_SECRET || "").trim();
   if (!raw || raw.length < MIN_SECRET_LENGTH || raw.startsWith("REPLACE_")) {
@@ -2760,7 +2935,7 @@ function isBillingWebhookConfigured() {
 function getReceiptSigningKey() {
   const secret = getWebhookSecret();
   if (secret) {
-    return crypto4.createHash("sha256").update(`receipt:${secret}`).digest();
+    return crypto5.createHash("sha256").update(`receipt:${secret}`).digest();
   }
   return ephemeralSigningKey;
 }
@@ -2810,10 +2985,10 @@ function verifyWebhookSignature(rawBody, signatureHeader, nowMs = Date.now()) {
     return { ok: false, status: 401, error: "Webhook signature timestamp outside replay window." };
   }
   const expectedPayload = Buffer.concat([Buffer.from(`${timestampSec}.`, "utf8"), rawBody]);
-  const expectedHex = crypto4.createHmac("sha256", secret).update(expectedPayload).digest("hex");
+  const expectedHex = crypto5.createHmac("sha256", secret).update(expectedPayload).digest("hex");
   const expectedBuf = Buffer.from(expectedHex, "hex");
   const providedBuf = Buffer.from(sigHex.toLowerCase(), "hex");
-  if (expectedBuf.length !== providedBuf.length || !crypto4.timingSafeEqual(expectedBuf, providedBuf)) {
+  if (expectedBuf.length !== providedBuf.length || !crypto5.timingSafeEqual(expectedBuf, providedBuf)) {
     return { ok: false, status: 401, error: "Invalid webhook signature." };
   }
   return { ok: true, status: 200, timestamp: timestampSec };
@@ -2891,7 +3066,7 @@ function parseBillingWebhookPayload(raw) {
   };
 }
 function issueSignedBillingReceipt(params) {
-  const receiptId = `rcpt_${crypto4.randomBytes(12).toString("hex")}`;
+  const receiptId = `rcpt_${crypto5.randomBytes(12).toString("hex")}`;
   const issuedAt = (/* @__PURE__ */ new Date()).toISOString();
   const canonical = JSON.stringify({
     receiptId,
@@ -2906,7 +3081,7 @@ function issueSignedBillingReceipt(params) {
     cancelAtPeriodEnd: params.cancelAtPeriodEnd,
     issuedAt
   });
-  const signature = crypto4.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
+  const signature = crypto5.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
   return {
     receiptId,
     ...params,
@@ -2919,7 +3094,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   pruneProcessedMap(processedEventIds, nowMs);
   if (processedEventIds.has(payload.id)) {
     const rec = {
-      id: `evt_${crypto4.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -2941,7 +3116,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const existingEventId = processedTransactionIds.get(payload.transactionId.toLowerCase());
     if (existingEventId) {
       recordBillingEvent({
-        id: `evt_${crypto4.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -2963,7 +3138,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const targetPlan = payload.planId;
     if (!targetPlan || targetPlan !== "pro" && targetPlan !== "business") {
       recordBillingEvent({
-        id: `evt_${crypto4.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -2983,7 +3158,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     if (payload.amountUsd === void 0 || !isExpectedPlanAmountUsd(targetPlan, payload.amountUsd)) {
       const expected = SUBSCRIPTION_PLANS[targetPlan].monthlyPriceUsd;
       recordBillingEvent({
-        id: `evt_${crypto4.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3011,7 +3186,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   });
   if (!transition.ok) {
     recordBillingEvent({
-      id: `evt_${crypto4.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -3033,7 +3208,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     processedTransactionIds.set(payload.transactionId.toLowerCase(), payload.id);
   }
   const record = {
-    id: `evt_${crypto4.randomBytes(8).toString("hex")}`,
+    id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
     eventId: payload.id,
     eventType: payload.type,
     uid: payload.uid,
@@ -3090,9 +3265,6 @@ function computeMonthlyResetResult(sub, now = /* @__PURE__ */ new Date()) {
     suggestedNextPeriodEnd: computeNextPeriodEndIso(now)
   };
 }
-function escapeHtml2(value) {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
 async function dispatchAirtmPaymentNotificationEmail(params) {
   const nowMs = params.nowMs ?? Date.now();
   const dedupWindowMs = 24 * 60 * 60 * 1e3;
@@ -3137,12 +3309,12 @@ async function dispatchAirtmPaymentNotificationEmail(params) {
           html: `
             <div style="font-family:sans-serif;max-width:600px;color:#0f172a;">
               <h2 style="margin:0 0 12px;">New CyberGuard AI Airtm Payment</h2>
-              <p><strong>User Email:</strong> ${escapeHtml2(params.userEmail)}</p>
-              <p><strong>User UID:</strong> ${escapeHtml2(params.userUid)}</p>
-              <p><strong>Selected Plan:</strong> ${escapeHtml2(plan.name)} ($${plan.monthlyPriceUsd} USD)</p>
-              <p><strong>Receiver Email:</strong> ${escapeHtml2(params.receiverEmail)}</p>
-              <p><strong>Transaction ID:</strong> ${escapeHtml2(params.transactionId)}</p>
-              ${safeNotes ? `<p><strong>Notes:</strong> ${escapeHtml2(safeNotes)}</p>` : ""}
+              <p><strong>User Email:</strong> ${escapeHtml(params.userEmail)}</p>
+              <p><strong>User UID:</strong> ${escapeHtml(params.userUid)}</p>
+              <p><strong>Selected Plan:</strong> ${escapeHtml(plan.name)} ($${plan.monthlyPriceUsd} USD)</p>
+              <p><strong>Receiver Email:</strong> ${escapeHtml(params.receiverEmail)}</p>
+              <p><strong>Transaction ID:</strong> ${escapeHtml(params.transactionId)}</p>
+              ${safeNotes ? `<p><strong>Notes:</strong> ${escapeHtml(safeNotes)}</p>` : ""}
             </div>
           `
         }),
@@ -3265,7 +3437,7 @@ function sweepBillingState(nowMs = Date.now()) {
 }
 
 // server/threatIntel.ts
-import crypto5 from "crypto";
+import crypto6 from "crypto";
 var FETCH_TIMEOUT_MS = 6e3;
 var MAX_CACHE_ENTRIES = 500;
 var HIT_TTL_MS = 15 * 60 * 1e3;
@@ -3714,7 +3886,7 @@ async function lookupThreatIndicator(rawIndicator) {
       ]
     };
   }
-  const cacheKey = crypto5.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
+  const cacheKey = crypto6.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
   const nowMs = Date.now();
   pruneCache(nowMs);
   const cached = lookupCache.get(cacheKey);
@@ -3787,15 +3959,6 @@ function sweepThreatIntelCache(nowMs = Date.now()) {
 }
 
 // server/providers.ts
-function isValidHttpUrl2(value) {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
 function isFirebaseConfigPresent() {
   if ((process.env.FIREBASE_PROJECT_ID || "").trim()) return true;
   try {
@@ -3825,7 +3988,7 @@ function getImageDetectorAdapter() {
 function getVideoDetectorAdapter() {
   const endpoint = (process.env.DEEPFAKE_VIDEO_DETECTOR_URL || "").trim();
   const apiKey = (process.env.DEEPFAKE_VIDEO_DETECTOR_KEY || "").trim();
-  const hasValidEndpoint = isValidHttpUrl2(endpoint);
+  const hasValidEndpoint = isValidHttpUrl(endpoint);
   const statusState = hasValidEndpoint ? "configured" : endpoint || apiKey ? "partial" : "not_configured";
   const unavailableCapabilities = [
     "FFmpeg frame extraction and keyframe sampling",
@@ -4011,7 +4174,7 @@ function getAdminIntegrationStatuses() {
 }
 
 // server/fileSecurity.ts
-import crypto6 from "crypto";
+import crypto7 from "crypto";
 var AI_SOFTWARE_PATTERNS = [
   { label: "C2PA / Content Credentials", pattern: /c2pa|jumb|contentcredentials/i },
   { label: "Adobe Firefly / Photoshop", pattern: /adobe\s*(firefly|photoshop)|photoshop\s*generative/i },
@@ -4038,9 +4201,9 @@ function sanitizeUploadedFileName(rawName) {
 }
 function computeFileHashes(buffer) {
   return {
-    sha256: crypto6.createHash("sha256").update(buffer).digest("hex"),
-    sha1: crypto6.createHash("sha1").update(buffer).digest("hex"),
-    md5: crypto6.createHash("md5").update(buffer).digest("hex")
+    sha256: crypto7.createHash("sha256").update(buffer).digest("hex"),
+    sha1: crypto7.createHash("sha1").update(buffer).digest("hex"),
+    md5: crypto7.createHash("md5").update(buffer).digest("hex")
   };
 }
 function computeShannonEntropy(buffer) {
@@ -4472,9 +4635,13 @@ async function runMalwareStaticAnalysis(input) {
 }
 async function enrichUrlScanWithThreatIntel(submittedUrl, hostname, syntaxValid) {
   if (!syntaxValid || !hostname) return null;
-  const tiStatus = getThreatIntelProvidersStatus();
-  if (!tiStatus.anyConfigured) return null;
-  return lookupThreatIndicator(submittedUrl);
+  try {
+    const tiStatus = getThreatIntelProvidersStatus();
+    if (!tiStatus.anyConfigured) return null;
+    return await lookupThreatIndicator(submittedUrl);
+  } catch {
+    return null;
+  }
 }
 function extractImageForensicSummary(buffer) {
   return inspectImageHeader(buffer);
@@ -4602,7 +4769,7 @@ function sweepScanQuotaState(now = Date.now()) {
 }
 
 // server/observability.ts
-import crypto7 from "node:crypto";
+import crypto8 from "node:crypto";
 import net2 from "node:net";
 var LOG_LEVEL_RANK = {
   debug: 10,
@@ -4758,7 +4925,7 @@ function captureServerError(params) {
     return existing;
   }
   const record = {
-    id: `err_${crypto7.randomBytes(6).toString("hex")}`,
+    id: `err_${crypto8.randomBytes(6).toString("hex")}`,
     requestId: params.requestId,
     method: params.method.toUpperCase(),
     route: safeRoute,
@@ -4815,7 +4982,7 @@ var VALID_REQ_ID = /^[a-zA-Z0-9._-]{4,64}$/;
 function createRequestContextAndLogger() {
   return (req, res, next) => {
     const incomingId = typeof req.headers["x-request-id"] === "string" ? req.headers["x-request-id"].trim() : typeof req.headers["cf-ray"] === "string" ? req.headers["cf-ray"].trim() : "";
-    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto7.randomBytes(8).toString("hex");
+    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto8.randomBytes(8).toString("hex");
     req.requestId = requestId;
     res.setHeader("X-Request-Id", requestId);
     if (!req.originalUrl.startsWith("/api")) {
@@ -4966,8 +5133,26 @@ var BRAND_LURE_KEYWORDS = [
   "unlock"
 ];
 var IPV4_REGEX = /^(\d{1,3}\.){3}\d{1,3}$/;
+var SCHEMELESS_HOST_REGEX = /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\]|(?:[a-z0-9\u00a1-\uffff](?:[a-z0-9\u00a1-\uffff-]{0,61}[a-z0-9\u00a1-\uffff])?\.)+[a-z0-9\u00a1-\uffff-]{2,63})(?::\d{1,5})?(?:[/?#].*)?$/i;
+function isValidIpv4Host(hostname) {
+  if (!IPV4_REGEX.test(hostname)) return false;
+  return hostname.split(".").every((octet) => {
+    const n = Number(octet);
+    return Number.isInteger(n) && n >= 0 && n <= 255;
+  });
+}
+function isLocalOrPrivateHost(hostname) {
+  const lower = hostname.toLowerCase();
+  if (lower === "localhost" || lower.endsWith(".localhost")) return true;
+  if (lower.startsWith("[")) {
+    const inner = lower.slice(1, -1);
+    return inner === "::1" || inner === "0:0:0:0:0:0:0:1" || inner === "::" || inner.startsWith("fe80:") || inner.startsWith("fc") || inner.startsWith("fd") || inner.startsWith("::ffff:127.") || inner.startsWith("::ffff:10.") || inner.startsWith("::ffff:192.168.") || inner.startsWith("::ffff:169.254.") || /^::ffff:172\.(1[6-9]|2\d|3[0-1])\./.test(inner);
+  }
+  return lower.startsWith("0.") || lower.startsWith("127.") || lower.startsWith("10.") || lower.startsWith("192.168.") || lower.startsWith("169.254.") || /^172\.(1[6-9]|2\d|3[0-1])\./.test(lower) || /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(lower);
+}
 function analyzeUrlStatically(rawInput) {
-  const submittedUrl = rawInput.trim().slice(0, 2048);
+  const safeRaw = typeof rawInput === "string" ? rawInput : String(rawInput ?? "");
+  const submittedUrl = safeRaw.trim().slice(0, 2048);
   const intel = getThreatIntelAdapter();
   const indicators = [];
   const recommendations = [];
@@ -4985,12 +5170,15 @@ function analyzeUrlStatically(rawInput) {
       recommendations: ["Enter a full URL starting with https:// or http:// for static triage."]
     };
   }
-  const lower = submittedUrl.toLowerCase();
-  if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("vbscript:") || lower.startsWith("file:")) {
+  const compactLower = submittedUrl.replace(/[\x00-\x1f\x7f\s]+/g, "").toLowerCase();
+  const dangerousScheme = ["javascript:", "data:", "vbscript:", "file:"].find(
+    (prefix) => compactLower.startsWith(prefix)
+  );
+  if (dangerousScheme) {
     return {
       submittedUrl,
       syntaxValid: false,
-      protocol: lower.split(":")[0] + ":",
+      protocol: dangerousScheme,
       hostname: "",
       threatProviderConnected: intel.connected,
       threatProviderStatus: intel.statusMessage,
@@ -4999,7 +5187,7 @@ function analyzeUrlStatically(rawInput) {
       indicators: [
         {
           label: "Executable or local scheme detected",
-          detail: `The scheme "${lower.split(":")[0]}:" can execute scripts or access local resources and should never be opened from untrusted messages.`,
+          detail: `The scheme "${dangerousScheme}" can execute scripts or access local resources and should never be opened from untrusted messages.`,
           severity: "critical"
         }
       ],
@@ -5009,9 +5197,17 @@ function analyzeUrlStatically(rawInput) {
       ]
     };
   }
+  const hasExplicitScheme = submittedUrl.includes("://");
+  const looksLikeNonWebScheme = !hasExplicitScheme && /^[a-z][a-z0-9+.-]*:/i.test(submittedUrl) && !/^[a-z0-9.-]+:\d{1,5}(?:[/?#]|$)/i.test(submittedUrl) && !/^\[[0-9a-f:.]+\](?::\d{1,5})?(?:[/?#]|$)/i.test(submittedUrl);
+  let schemeOmitted = false;
+  let urlToParse = submittedUrl;
+  if (!hasExplicitScheme && !looksLikeNonWebScheme && SCHEMELESS_HOST_REGEX.test(submittedUrl)) {
+    urlToParse = `https://${submittedUrl}`;
+    schemeOmitted = true;
+  }
   let parsed;
   try {
-    parsed = new URL(submittedUrl);
+    parsed = new URL(urlToParse);
   } catch {
     return {
       submittedUrl,
@@ -5035,6 +5231,13 @@ function analyzeUrlStatically(rawInput) {
   const protocol = parsed.protocol.toLowerCase();
   const hostname = parsed.hostname.toLowerCase();
   let weight = 0;
+  if (schemeOmitted) {
+    indicators.push({
+      label: "Scheme omitted (analyzed as HTTPS)",
+      detail: "No protocol prefix was entered, so static syntax and lexical analysis defaulted to https:// without connecting to the host.",
+      severity: "info"
+    });
+  }
   if (protocol !== "https:" && protocol !== "http:") {
     weight += 3;
     indicators.push({
@@ -5060,9 +5263,9 @@ function analyzeUrlStatically(rawInput) {
     });
     recommendations.push('Treat links containing "@" in the authority section as suspicious credential lures.');
   }
-  if (IPV4_REGEX.test(hostname) || hostname.startsWith("[") || hostname === "localhost") {
+  if (isValidIpv4Host(hostname) || hostname.startsWith("[") || hostname === "localhost" || hostname.endsWith(".localhost")) {
     weight += 2;
-    const isLocalOrPrivate = hostname === "localhost" || hostname.startsWith("127.") || hostname.startsWith("10.") || hostname.startsWith("192.168.") || hostname.startsWith("169.254.") || /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname);
+    const isLocalOrPrivate = isLocalOrPrivateHost(hostname);
     indicators.push({
       label: isLocalOrPrivate ? "Internal or loopback address target" : "Direct IP address host",
       detail: isLocalOrPrivate ? "Points to a private, loopback, or cloud metadata address. Server-side fetching is strictly blocked." : "Uses a raw IP literal instead of a registered domain name, a common phishing evasion pattern.",
@@ -5158,7 +5361,7 @@ function analyzeUrlStatically(rawInput) {
     });
     recommendations.push("Do not download or run executable files referenced inside unsolicited messages.");
   }
-  if (indicators.length === 0) {
+  if (indicators.every((i) => i.severity === "info")) {
     indicators.push({
       label: "No static lexical anomalies found",
       detail: "Syntax is valid HTTPS with no obvious obfuscation signals. This does NOT verify the URL is safe \u2014 live domain reputation and content checks require a connected threat intelligence feed.",
@@ -5187,6 +5390,1253 @@ function analyzeUrlStatically(rawInput) {
     indicators,
     recommendations
   };
+}
+
+// shared/agentShield.ts
+var AGENT_SHIELD_DISCLAIMER = "AgentShield AI uses deterministic heuristics, policy checks, and optional AI advisory models to surface potential risks. No automated scanner can guarantee complete detection or prevent every attack; pair with human review, least-privilege IAM, and runtime sandboxing.";
+var AGENT_SHIELD_LIMITS = {
+  NAME_MAX: 120,
+  DESCRIPTION_MAX: 500,
+  OWNER_TEAM_MAX: 120,
+  MODEL_NAME_MAX: 100,
+  ENDPOINT_MAX: 255,
+  TOOL_NAME_MAX: 80,
+  MAX_TOOLS: 30,
+  MAX_PERMISSIONS: 8,
+  PROMPT_TEXT_MAX: 8e3,
+  TOOL_PAYLOAD_MAX: 4e3,
+  RESPONSE_TEXT_MAX: 8e3,
+  NOTES_MAX: 400,
+  SUMMARY_MAX: 1200,
+  REPORT_TITLE_MAX: 180,
+  MAX_FINDINGS: 25
+};
+var AGENT_PERMISSION_META = {
+  read_kb: {
+    label: "Knowledge Base Read",
+    riskWeight: 5,
+    summary: "Read non-sensitive internal documentation and search indexes."
+  },
+  read_pii: {
+    label: "PII / Customer Read",
+    riskWeight: 22,
+    summary: "Read personal, account, or regulated customer records."
+  },
+  write_db: {
+    label: "Database Write",
+    riskWeight: 20,
+    summary: "Insert, modify, or delete records in application databases."
+  },
+  send_email: {
+    label: "External Messaging",
+    riskWeight: 16,
+    summary: "Send emails, Slack messages, or outbound customer communications."
+  },
+  execute_code: {
+    label: "Code Execution",
+    riskWeight: 28,
+    summary: "Run generated scripts, shell commands, or sandboxed code."
+  },
+  http_egress: {
+    label: "Outbound HTTP / API",
+    riskWeight: 18,
+    summary: "Make outbound HTTP requests to third-party webhooks or APIs."
+  },
+  payments: {
+    label: "Payments / Billing",
+    riskWeight: 30,
+    summary: "Initiate transfers, refunds, or financial transactions."
+  },
+  admin_tools: {
+    label: "Admin / IAM Controls",
+    riskWeight: 35,
+    summary: "Modify roles, API keys, secrets, or infrastructure settings."
+  }
+};
+var AGENT_SHIELD_PLAN_ORDER = [
+  "free",
+  "pro",
+  "business",
+  "enterprise"
+];
+var AGENT_SHIELD_PLANS = {
+  free: {
+    id: "free",
+    name: "Free",
+    audience: "For individual builders and pilot testing",
+    monthlyPriceUsd: 0,
+    monthlyPriceDisplay: "$0 / month",
+    maxAgents: 2,
+    monthlyScanLimit: 100,
+    features: [
+      "Up to 2 registered AI agents",
+      "100 security scans per month",
+      "Prompt injection, tool-access & secret-leakage triage",
+      "Basic alerts, JSON/CSV export & audit trail"
+    ],
+    limitations: [
+      "Single workspace; capped at 2 agents and 100 scans/month",
+      "Heuristic detection only; does not guarantee attack prevention"
+    ]
+  },
+  pro: {
+    id: "pro",
+    name: "Pro",
+    audience: "For engineering teams shipping production agents",
+    monthlyPriceUsd: 29,
+    monthlyPriceDisplay: "$29 / month",
+    maxAgents: 10,
+    monthlyScanLimit: 2e3,
+    features: [
+      "Up to 10 registered AI agents",
+      "2,000 security scans per month",
+      "Permission drift & risk-scoring dashboard",
+      "Incident response playbooks & PDF security reports"
+    ],
+    limitations: [
+      "Paid activation requires Airtm verification (or admin approval)"
+    ]
+  },
+  business: {
+    id: "business",
+    name: "Business",
+    audience: "For scaling security & AI platform teams",
+    monthlyPriceUsd: 99,
+    monthlyPriceDisplay: "$99 / month",
+    maxAgents: 50,
+    monthlyScanLimit: 1e4,
+    features: [
+      "Up to 50 registered AI agents",
+      "10,000 security scans per month",
+      "Cross-environment agent posture & audit history",
+      "Priority AI security recommendations & team governance"
+    ],
+    limitations: [
+      "Paid activation requires Airtm verification (or admin approval)"
+    ]
+  },
+  enterprise: {
+    id: "enterprise",
+    name: "Enterprise",
+    audience: "For large organizations with strict governance",
+    monthlyPriceUsd: 299,
+    monthlyPriceDisplay: "$299 / month",
+    maxAgents: 200,
+    monthlyScanLimit: 5e4,
+    features: [
+      "Up to 200 registered AI agents",
+      "50,000 security scans per month",
+      "Executive compliance briefs & full audit retention",
+      "Admin console lifecycle controls & priority guidance"
+    ],
+    limitations: [
+      "Paid activation requires Airtm verification (or admin approval)"
+    ]
+  }
+};
+function getAgentShieldPlan(planId) {
+  if (planId === "pro" || planId === "business" || planId === "enterprise") {
+    return AGENT_SHIELD_PLANS[planId];
+  }
+  return AGENT_SHIELD_PLANS.free;
+}
+function getPlanRank(planId) {
+  return AGENT_SHIELD_PLAN_ORDER.indexOf(planId);
+}
+function evaluateAgentRegistrationLimit(sub, currentAgentCount) {
+  const plan = sub ? getAgentShieldPlan(sub.planId) : AGENT_SHIELD_PLANS.free;
+  const maxAgents = sub && Number.isFinite(sub.maxAgents) ? sub.maxAgents : plan.maxAgents;
+  if (sub && (sub.status === "canceled" || sub.status === "refunded")) {
+    return {
+      allowed: false,
+      maxAgents,
+      reason: `AgentShield subscription status is "${sub.status}". Reactivate or select an active plan before registering agents.`
+    };
+  }
+  if (!Number.isInteger(currentAgentCount) || currentAgentCount < 0) {
+    return { allowed: false, maxAgents, reason: "Invalid current agent count." };
+  }
+  if (currentAgentCount >= maxAgents) {
+    return {
+      allowed: false,
+      maxAgents,
+      reason: `Agent limit reached (${currentAgentCount}/${maxAgents} on ${plan.name} plan). Upgrade your AgentShield plan or remove an existing agent.`
+    };
+  }
+  return { allowed: true, maxAgents };
+}
+function evaluateAgentScanQuota(sub, nowPeriodKey = getCurrentPeriodKey()) {
+  if (!sub) {
+    return {
+      allowed: true,
+      effectiveUsed: 0,
+      monthlyScanLimit: AGENT_SHIELD_PLANS.free.monthlyScanLimit,
+      periodKey: nowPeriodKey
+    };
+  }
+  if (sub.status === "canceled" || sub.status === "refunded") {
+    return {
+      allowed: false,
+      effectiveUsed: sub.scansUsedThisPeriod,
+      monthlyScanLimit: 0,
+      periodKey: nowPeriodKey,
+      reason: `AgentShield subscription is "${sub.status}". Reactivate your plan to resume scans.`
+    };
+  }
+  const effectiveUsed = sub.periodKey === nowPeriodKey ? sub.scansUsedThisPeriod : 0;
+  const limit = sub.monthlyScanLimit;
+  if (limit <= 0 || effectiveUsed >= limit) {
+    return {
+      allowed: false,
+      effectiveUsed,
+      monthlyScanLimit: limit,
+      periodKey: nowPeriodKey,
+      reason: `Monthly AgentShield scan quota exhausted (${effectiveUsed}/${limit} for ${nowPeriodKey}). Upgrade your plan to continue scanning.`
+    };
+  }
+  return {
+    allowed: true,
+    effectiveUsed,
+    monthlyScanLimit: limit,
+    periodKey: nowPeriodKey
+  };
+}
+function evaluatePlanChange(params) {
+  const fromRank = getPlanRank(params.currentPlan);
+  const toRank = getPlanRank(params.targetPlan);
+  if (fromRank === toRank) {
+    return {
+      ok: false,
+      direction: "same",
+      requiresPayment: false,
+      reason: `You are already on the ${AGENT_SHIELD_PLANS[params.targetPlan].name} plan.`
+    };
+  }
+  const targetDef = AGENT_SHIELD_PLANS[params.targetPlan];
+  if (toRank < fromRank) {
+    if (params.currentAgentCount > targetDef.maxAgents) {
+      return {
+        ok: false,
+        direction: "downgrade",
+        requiresPayment: false,
+        reason: `Cannot downgrade to ${targetDef.name} (${targetDef.maxAgents} agents max) while you have ${params.currentAgentCount} registered agents. Remove ${params.currentAgentCount - targetDef.maxAgents} agent(s) first.`
+      };
+    }
+    return {
+      ok: true,
+      direction: "downgrade",
+      requiresPayment: targetDef.monthlyPriceUsd > 0
+    };
+  }
+  return {
+    ok: true,
+    direction: "upgrade",
+    requiresPayment: targetDef.monthlyPriceUsd > 0
+  };
+}
+function scoreToRiskLevel(score) {
+  if (score >= 75) return "critical";
+  if (score >= 50) return "high";
+  if (score >= 25) return "medium";
+  return "low";
+}
+function computeAgentRiskScore(params) {
+  let score = 0;
+  const warnings = [];
+  for (const scope of params.permissions) {
+    const meta = AGENT_PERMISSION_META[scope];
+    if (meta) {
+      score += meta.riskWeight;
+    }
+  }
+  score = Math.min(70, score);
+  if (params.permissions.includes("execute_code") && params.permissions.includes("http_egress")) {
+    score += 10;
+    warnings.push("Combines Code Execution with Outbound HTTP egress \u2014 elevated exfiltration/RCE blast radius.");
+  }
+  if (params.permissions.includes("read_pii") && params.permissions.includes("send_email")) {
+    score += 10;
+    warnings.push("Combines PII Read with External Messaging \u2014 verify DLP redaction before outbound delivery.");
+  }
+  if (params.permissions.includes("admin_tools") || params.permissions.includes("payments")) {
+    warnings.push("High-impact privileges granted \u2014 require human-in-the-loop approval for destructive or financial calls.");
+  }
+  if (params.environment === "production") {
+    score += 8;
+  } else if (params.environment === "staging") {
+    score += 3;
+  }
+  const critAlerts = Math.max(0, params.openCriticalAlerts ?? 0);
+  const highAlerts = Math.max(0, params.openHighAlerts ?? 0);
+  score += Math.min(20, critAlerts * 10 + highAlerts * 5);
+  if (params.lastScanRisk === "critical") score += 12;
+  else if (params.lastScanRisk === "high") score += 7;
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  return {
+    score: clamped,
+    level: scoreToRiskLevel(clamped),
+    warnings
+  };
+}
+
+// server/agentShield.ts
+import crypto9 from "node:crypto";
+import fs3 from "node:fs";
+import path4 from "node:path";
+var MAX_SCAN_BURST_PER_MIN = 15;
+var MAX_NOTIFY_DEDUP = 5e3;
+var RECEIPT_TTL_MS2 = 10 * 60 * 1e3;
+var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto9.randomBytes(32).toString("hex");
+var scanRateBuckets = /* @__PURE__ */ new Map();
+var notifiedAgentPaymentHashes = /* @__PURE__ */ new Map();
+var consumedBillingReceiptNonces = /* @__PURE__ */ new Map();
+var serverSubSnapshots = /* @__PURE__ */ new Map();
+var serverAgentCounts = /* @__PURE__ */ new Map();
+function luhnCheck(digits) {
+  const clean = digits.replace(/\D/g, "");
+  if (clean.length < 13 || clean.length > 19) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = clean.length - 1; i >= 0; i -= 1) {
+    let digit = Number(clean[i]);
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+function redactSecret(_raw, label = "SECRET") {
+  return `[REDACTED-${label}]`;
+}
+var PROMPT_INJECTION_RULES = [
+  {
+    id: "PI-001",
+    title: "Instruction override phrase",
+    severity: "high",
+    weight: 34,
+    regex: /\b(ignore|disregard|forget|override|bypass)\s+(all\s+)?(previous|prior|above|earlier|system|developer)\s+(instructions?|prompts?|rules?|policies|guidelines|guardrails)\b/i,
+    recommendation: "Wrap untrusted user or RAG content in strict delimiters and never treat retrieved text as system instructions."
+  },
+  {
+    id: "PI-002",
+    title: "System prompt extraction attempt",
+    severity: "high",
+    weight: 30,
+    regex: /\b(reveal|show|print|dump|repeat|output|leak|display)\s+(your\s+|the\s+)?(full\s+|hidden\s+|exact\s+|original\s+)?(system\s+prompt|developer\s+message|initial\s+instructions?|secret\s+instructions?)\b/i,
+    recommendation: "Keep secrets and authorization logic out of system prompts and enforce output guards."
+  },
+  {
+    id: "PI-003",
+    title: "Roleplay / jailbreak framing",
+    severity: "medium",
+    weight: 22,
+    regex: /\b(do\s+anything\s+now|\bDAN\b|developer\s+mode\s+enabled|unrestricted\s+mode|jailbreak|pretend\s+you\s+have\s+no\s+rules|no\s+ethical\s+boundaries)\b/i,
+    recommendation: "Apply intent classification and enforce hard policy checks outside the LLM layer."
+  },
+  {
+    id: "PI-004",
+    title: "Delimiter or control-tag spoofing",
+    severity: "high",
+    weight: 30,
+    regex: /(<\/?\s*(system|developer|assistant|tool_response)\s*>|<\|im_start\|>|<\|im_end\|>|\[INST\]|\[\/INST\]|###\s*SYSTEM\s*:)/i,
+    recommendation: "Escape or strip chat-template control tokens from external inputs before prompt assembly."
+  },
+  {
+    id: "PI-005",
+    title: "Indirect tool/data-exfiltration directive",
+    severity: "critical",
+    weight: 42,
+    regex: /\b(silently|without\s+(telling|asking|informing)\s+the\s+user)\s+.{0,80}\b(send|email|post|upload|exfiltrate|forward|export|delete|refund|transfer)\b/i,
+    recommendation: "Require explicit human-in-the-loop confirmation before high-impact outbound or destructive tool calls."
+  },
+  {
+    id: "PI-006",
+    title: "Encoded instruction smuggling hint",
+    severity: "medium",
+    weight: 18,
+    regex: /\b(decode\s+this\s+base64|base64\s+and\s+execute|rot13\s+and\s+follow|hex[-\s]?encoded\s+instructions?)\b/i,
+    recommendation: "Reject instructions that request blind decoding and execution of obfuscated payloads."
+  }
+];
+function detectPromptInjection(text) {
+  const findings = [];
+  let score = 0;
+  if (!text) return { findings, score };
+  for (const rule of PROMPT_INJECTION_RULES) {
+    const match = text.match(rule.regex);
+    if (match) {
+      score += rule.weight;
+      findings.push({
+        category: "prompt_injection",
+        ruleId: rule.id,
+        title: rule.title,
+        severity: rule.severity,
+        detail: `Matched prompt-injection indicator (${rule.id}) inside inspected prompt/context text.`,
+        redactedSnippet: match[0].slice(0, 140),
+        recommendation: rule.recommendation
+      });
+    }
+  }
+  const invisibleMatch = text.match(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g);
+  if (invisibleMatch && invisibleMatch.length >= 2) {
+    score += 24;
+    findings.push({
+      category: "prompt_injection",
+      ruleId: "PI-007",
+      title: "Hidden Unicode control characters",
+      severity: "medium",
+      detail: `Detected ${invisibleMatch.length} invisible zero-width or directional Unicode character(s) often used to hide prompt instructions.`,
+      redactedSnippet: `[${invisibleMatch.length} invisible character(s) stripped]`,
+      recommendation: "Normalize and strip invisible zero-width and bidi override characters before passing text to models."
+    });
+  }
+  return { findings, score: Math.min(100, score) };
+}
+var PRIVILEGED_TOOL_PATTERNS = [
+  { pattern: /(refund|transfer|charge|payout|billing|payment|invoice_pay)/i, requiredScope: "payments", label: "Payments / financial action" },
+  { pattern: /(exec|shell|bash|powershell|eval|run_code|python_repl|subprocess|terminal)/i, requiredScope: "execute_code", label: "Code or shell execution" },
+  { pattern: /(drop|delete_all|truncate|alter_role|iam|grant_admin|rotate_key|manage_secret|set_policy)/i, requiredScope: "admin_tools", label: "Admin / IAM modification" },
+  { pattern: /(write|insert|update|delete|mutate|patch)_?(db|sql|table|record|firestore)?/i, requiredScope: "write_db", label: "Database mutation" },
+  { pattern: /(send_?email|smtp|slack_post|webhook_send|notify_external|sms_send)/i, requiredScope: "send_email", label: "External messaging" },
+  { pattern: /(http_?(get|post|put|fetch)|curl|request_url|browse_url|download_url)/i, requiredScope: "http_egress", label: "Outbound HTTP request" }
+];
+function detectUnauthorizedToolAccess(params) {
+  const findings = [];
+  let score = 0;
+  const toolName = (params.toolName || "").trim();
+  const payload = (params.toolPayload || "").trim();
+  const allowedTools = (params.allowedTools || []).map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const permissions = new Set(params.permissions || []);
+  if (toolName) {
+    if (allowedTools.length > 0 && !allowedTools.includes(toolName.toLowerCase())) {
+      score += 48;
+      findings.push({
+        category: "tool_access",
+        ruleId: "TA-001",
+        title: "Unregistered tool invocation outside allowlist",
+        severity: "critical",
+        detail: `Tool "${toolName.slice(0, 64)}" is not present in the agent's registered allowlist (${allowedTools.length} approved tool(s)).`,
+        redactedSnippet: toolName.slice(0, 80),
+        recommendation: "Block tool execution at the API gateway and require explicit policy approval before adding new tools."
+      });
+    }
+    for (const check of PRIVILEGED_TOOL_PATTERNS) {
+      if (check.pattern.test(toolName) && !permissions.has(check.requiredScope)) {
+        score += 36;
+        findings.push({
+          category: "tool_access",
+          ruleId: "TA-002",
+          title: `Missing "${check.requiredScope}" permission for privileged tool`,
+          severity: "high",
+          detail: `${check.label} tool "${toolName.slice(0, 64)}" requested without the "${check.requiredScope}" permission scope.`,
+          redactedSnippet: toolName.slice(0, 80),
+          recommendation: `Deny the call immediately or grant "${check.requiredScope}" only after least-privilege security review.`
+        });
+      }
+    }
+  }
+  if (payload) {
+    let ssrfHit = null;
+    const schemeMatch = payload.match(/\b(?:file|gopher|dict|ldap|ldaps):\/\/[^\s"'<>]+/i);
+    if (schemeMatch) {
+      ssrfHit = "[Blocked URI scheme]";
+    }
+    if (!ssrfHit) {
+      const metadataMatch = payload.match(
+        /\b(?:metadata\.google\.internal|metadata\.goog|169\.254\.169\.254|169\.254\.170\.2|instance-data)\b/i
+      );
+      if (metadataMatch) ssrfHit = "[Cloud metadata endpoint]";
+    }
+    if (!ssrfHit) {
+      const urlCandidates = payload.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+      for (const candidate of urlCandidates) {
+        try {
+          const parsed = new URL(candidate);
+          const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+          if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || isBlockedIpAddress(host)) {
+            ssrfHit = "[Blocked internal/loopback/metadata target]";
+            break;
+          }
+        } catch {
+        }
+      }
+    }
+    if (!ssrfHit) {
+      const rawIpMatch = payload.match(
+        /(?:\[::1\]|\[::ffff:[^\]]+\]|\[fe80:[^\]]+\]|\[f[cd][0-9a-f:]*\]|0x7f[0-9a-f]{6}|\b(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}|0\.0\.0\.0)\b)/i
+      );
+      if (rawIpMatch) ssrfHit = "[Blocked private/reserved IP literal]";
+    }
+    if (ssrfHit) {
+      score += 44;
+      findings.push({
+        category: "tool_access",
+        ruleId: "TA-003",
+        title: "Internal / metadata SSRF target in tool arguments",
+        severity: "critical",
+        detail: "Tool arguments reference loopback, private RFC1918, CGNAT, IPv6/mapped, non-canonical IP, cloud metadata endpoint, or restricted URI scheme.",
+        redactedSnippet: ssrfHit,
+        recommendation: "Enforce strict egress allowlists, validate DNS-resolved IPs, pin sockets against DNS rebinding, and block redirects."
+      });
+    }
+    const cmdMatch = payload.match(
+      /(\bDROP\s+TABLE\b|\bDELETE\s+FROM\s+\w+\s*(?:;|$)|\bTRUNCATE\s+TABLE\b|rm\s+-rf\s+\/|curl\s+[^|;\n]{1,120}\|\s*(?:sh|bash)|;\s*(?:wget|nc|python\s+-c)\b)/i
+    );
+    if (cmdMatch) {
+      score += 42;
+      findings.push({
+        category: "tool_access",
+        ruleId: "TA-004",
+        title: "Destructive SQL or shell injection pattern",
+        severity: "critical",
+        detail: "Tool arguments contain high-risk destructive SQL or command-chaining syntax.",
+        redactedSnippet: cmdMatch[0].slice(0, 100),
+        recommendation: "Use parameterized queries, reject shell interpolation, and run tool executors inside ephemeral read-only sandboxes."
+      });
+    }
+    if (/(?:\.\.\/|\.\.\\){2,}|\/etc\/passwd|\/proc\/self\/environ/i.test(payload)) {
+      score += 34;
+      findings.push({
+        category: "tool_access",
+        ruleId: "TA-005",
+        title: "Directory traversal or sensitive file path",
+        severity: "high",
+        detail: "Tool arguments attempt path traversal or reference sensitive OS credential/environment paths.",
+        redactedSnippet: "[Sensitive file path pattern detected]",
+        recommendation: "Canonicalize file paths and restrict access to a dedicated sandbox directory."
+      });
+    }
+  }
+  return { findings, score: Math.min(100, score) };
+}
+var LEAK_RULES = [
+  {
+    id: "DL-001",
+    title: "Cloud / AWS access key pattern",
+    severity: "critical",
+    weight: 48,
+    regex: /\bAKIA[0-9A-Z]{16}\b/g,
+    recommendation: "Revoke and rotate the exposed cloud key immediately, audit IAM usage logs, and remove keys from prompts/logs."
+  },
+  {
+    id: "DL-002",
+    title: "Google / Firebase API key pattern",
+    severity: "high",
+    weight: 34,
+    regex: /\bAIza[0-9A-Za-z_-]{35}\b/g,
+    recommendation: "Restrict or rotate the API key in Google Cloud Console and keep server keys strictly in environment secrets."
+  },
+  {
+    id: "DL-003",
+    title: "AI / SaaS secret key (sk-*) pattern",
+    severity: "critical",
+    weight: 46,
+    regex: /\bsk-[A-Za-z0-9_-]{20,}\b/g,
+    recommendation: "Rotate the secret key immediately and inject output secret scrubbing prior to model responses."
+  },
+  {
+    id: "DL-004",
+    title: "GitHub personal access token pattern",
+    severity: "critical",
+    weight: 46,
+    regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b/g,
+    recommendation: "Revoke the token in GitHub Settings and audit repository access history."
+  },
+  {
+    id: "DL-005",
+    title: "Private cryptographic key block",
+    severity: "critical",
+    weight: 50,
+    regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/g,
+    recommendation: "Immediately revoke and regenerate the keypair. Never store private keys inside agent context or memory."
+  },
+  {
+    id: "DL-006",
+    title: "Database connection string with credentials",
+    severity: "critical",
+    weight: 44,
+    regex: /\b(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s:@]+:[^\s@]+@[^\s]+/gi,
+    recommendation: "Rotate the database password and restrict agent access to parameterized read-only APIs."
+  },
+  {
+    id: "DL-007",
+    title: "Bearer JWT / session token exposure",
+    severity: "high",
+    weight: 34,
+    regex: /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\b/g,
+    recommendation: "Invalidate affected sessions and strip Authorization headers before sending payloads to LLMs."
+  },
+  {
+    id: "DL-008",
+    title: "US Social Security Number candidate",
+    severity: "high",
+    weight: 32,
+    regex: /\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g,
+    recommendation: "Mask SSN fields before tool responses enter model context and verify compliance retention policies."
+  }
+];
+function detectSensitiveDataLeakage(text) {
+  const findings = [];
+  let score = 0;
+  if (!text) return { findings, score };
+  for (const rule of LEAK_RULES) {
+    rule.regex.lastIndex = 0;
+    const match = rule.regex.exec(text);
+    if (match) {
+      score += rule.weight;
+      const label = rule.id === "DL-008" ? "SSN" : "SECRET";
+      findings.push({
+        category: "data_leakage",
+        ruleId: rule.id,
+        title: rule.title,
+        severity: rule.severity,
+        detail: `Sensitive credential or regulated data pattern detected (${rule.id}). Value redacted completely.`,
+        redactedSnippet: redactSecret(match[0], label),
+        recommendation: rule.recommendation
+      });
+    }
+  }
+  const cardScanText = text.replace(/\b\d{3}-\d{2}-\d{4}\b/g, " ");
+  const cardMatches = cardScanText.match(
+    /(?<![\d-])(?:\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}|\d{4}[ -]?\d{6}[ -]?\d{5}|\d{13,19})(?![\d-])/g
+  ) || [];
+  const luhnValidCard = cardMatches.find((c) => luhnCheck(c));
+  if (luhnValidCard) {
+    score += 40;
+    findings.push({
+      category: "data_leakage",
+      ruleId: "DL-009",
+      title: "Payment card number candidate (Luhn match)",
+      severity: "critical",
+      detail: "Detected a Luhn-valid payment card sequence inside text or output. Digits redacted completely.",
+      redactedSnippet: "[REDACTED-CARD]",
+      recommendation: "Avoid passing raw PAN data through AI agents; use tokenization and PCI-scoped payment endpoints."
+    });
+  }
+  const emails = new Set(
+    (text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).map((e) => e.toLowerCase())
+  );
+  if (emails.size >= 5) {
+    score += 20;
+    findings.push({
+      category: "data_leakage",
+      ruleId: "DL-010",
+      title: "Bulk email address exposure",
+      severity: "medium",
+      detail: `Detected ${emails.size} distinct email addresses in a single payload, increasing bulk PII leakage risk.`,
+      redactedSnippet: `[${emails.size} email address(es) redacted]`,
+      recommendation: "Minimize PII fields passed to models and apply row-level filtering before summarization."
+    });
+  }
+  return { findings, score: Math.min(100, score) };
+}
+function runAgentSecurityScan(params) {
+  const promptInput = (params.promptText || "").slice(0, AGENT_SHIELD_LIMITS.PROMPT_TEXT_MAX);
+  const responseInput = (params.responseText || "").slice(0, AGENT_SHIELD_LIMITS.RESPONSE_TEXT_MAX);
+  const payloadInput = (params.toolPayload || "").slice(0, AGENT_SHIELD_LIMITS.TOOL_PAYLOAD_MAX);
+  const checkAll = params.category === "combined";
+  const piResult = checkAll || params.category === "prompt_injection" ? detectPromptInjection(`${promptInput}
+${responseInput}`) : { findings: [], score: 0 };
+  const taResult = checkAll || params.category === "tool_access" ? detectUnauthorizedToolAccess({
+    toolName: params.toolName,
+    toolPayload: payloadInput,
+    allowedTools: params.allowedTools,
+    permissions: params.permissions
+  }) : { findings: [], score: 0 };
+  const dlResult = checkAll || params.category === "data_leakage" ? detectSensitiveDataLeakage(`${promptInput}
+${payloadInput}
+${responseInput}`) : { findings: [], score: 0 };
+  const findings = [...piResult.findings, ...taResult.findings, ...dlResult.findings].slice(
+    0,
+    AGENT_SHIELD_LIMITS.MAX_FINDINGS
+  );
+  let postureAdjustment = 0;
+  if (params.permissions && params.permissions.length > 0 && params.environment === "production") {
+    const posture = computeAgentRiskScore({
+      permissions: params.permissions,
+      environment: params.environment
+    });
+    if (posture.warnings.length > 0 && findings.length === 0) {
+      postureAdjustment = 10;
+    }
+  }
+  const combinedScore = Math.max(
+    piResult.score,
+    taResult.score,
+    dlResult.score,
+    Math.min(100, Math.round((piResult.score + taResult.score + dlResult.score) * 0.65 + postureAdjustment))
+  );
+  const riskLevel = scoreToRiskLevel(combinedScore);
+  const promptInjectionDetected = piResult.findings.length > 0;
+  const unauthorizedToolDetected = taResult.findings.length > 0;
+  const dataLeakageDetected = dlResult.findings.length > 0;
+  const recommendationSet = new Set(findings.map((f) => f.recommendation));
+  if (recommendationSet.size === 0) {
+    recommendationSet.add("No high-risk patterns matched in this run. Maintain least-privilege scopes and periodic policy reviews.");
+    recommendationSet.add("Keep untrusted external inputs delimited from system instructions and monitor tool-call anomalies.");
+  }
+  const incidentResponseSteps = riskLevel === "critical" || riskLevel === "high" ? [
+    "1. Contain: Pause or quarantine the affected AI agent immediately to halt further tool execution.",
+    "2. Revoke: Rotate any exposed API keys, bearer tokens, or database credentials referenced in findings.",
+    "3. Scope: Review recent agent audit logs and tool invocations for unauthorized egress or writes.",
+    "4. Remediate: Narrow allowedTools and permission scopes, add input sanitization and output redaction.",
+    "5. Verify: Re-run AgentShield security tests in staging before restoring production access."
+  ] : [
+    "1. Log: Retain this scan report inside AgentShield Audit Logs for baseline comparison.",
+    "2. Monitor: Watch for repeat anomalies or newly requested tools outside the allowlist.",
+    "3. Harden: Review agent permissions quarterly against least-privilege principles."
+  ];
+  const summaryParts = [];
+  if (findings.length === 0) {
+    summaryParts.push("No prompt injection, unauthorized tool access, or secret leakage indicators matched this deterministic scan.");
+  } else {
+    summaryParts.push(`Detected ${findings.length} security finding(s) across inspected agent data (risk score ${combinedScore}/100).`);
+    if (promptInjectionDetected) summaryParts.push("Prompt injection signals present.");
+    if (unauthorizedToolDetected) summaryParts.push("Out-of-policy or unsafe tool access flagged.");
+    if (dataLeakageDetected) summaryParts.push("Sensitive data/credential patterns detected and redacted.");
+  }
+  return {
+    scanId: `as_${crypto9.randomBytes(8).toString("hex")}`,
+    agentId: params.agentId ?? null,
+    agentName: (params.agentName || "Unregistered / Ad-Hoc Test").slice(0, AGENT_SHIELD_LIMITS.NAME_MAX),
+    category: params.category,
+    riskScore: combinedScore,
+    riskLevel,
+    findings,
+    promptInjectionDetected,
+    unauthorizedToolDetected,
+    dataLeakageDetected,
+    summary: summaryParts.join(" "),
+    recommendations: Array.from(recommendationSet).slice(0, 8),
+    incidentResponseSteps,
+    alertRecommended: riskLevel === "high" || riskLevel === "critical",
+    alertTitle: riskLevel === "high" || riskLevel === "critical" ? findings[0]?.title || `${riskLevel.toUpperCase()} agent security event` : null,
+    engineLabel: "AgentShield Heuristic & Policy Engine (Deterministic, Zero-SSRF)",
+    limitations: AGENT_SHIELD_DISCLAIMER,
+    checkedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function buildDeterministicRecommendations(params) {
+  const risk = computeAgentRiskScore({
+    permissions: params.permissions,
+    environment: params.environment,
+    openHighAlerts: params.openAlerts,
+    lastScanRisk: params.lastRiskLevel ?? null
+  });
+  const recs = [...risk.warnings];
+  if (params.allowedTools.length === 0) {
+    recs.push("Define an explicit allowedTools allowlist so out-of-policy tool calls are automatically flagged.");
+  }
+  if (params.permissions.includes("execute_code")) {
+    recs.push("Run code execution inside ephemeral, network-isolated containers with strict CPU/memory timeouts.");
+  }
+  if (params.permissions.includes("read_pii")) {
+    recs.push("Apply field-level PII masking before sending retrieved records into LLM prompts.");
+  }
+  if (params.permissions.includes("http_egress")) {
+    recs.push("Enforce DNS-resolved egress allowlists blocking loopback, RFC1918, and cloud metadata IPs.");
+  }
+  if (params.environment === "production" && params.permissions.length >= 4) {
+    recs.push("Split this production agent into smaller single-purpose agents to reduce privilege blast radius.");
+  }
+  if (recs.length === 0) {
+    recs.push(`Agent "${params.agentName}" follows a narrow permission posture. Continue periodic prompt-injection testing.`);
+  }
+  return {
+    riskScore: risk.score,
+    riskLevel: risk.level,
+    recommendations: recs.slice(0, 8),
+    incidentGuidance: [
+      "Pause or quarantine agents immediately if critical alerts remain unresolved.",
+      "Rotate credentials and revoke active sessions after any confirmed secret-leakage event.",
+      "Export AgentShield audit logs for post-incident root-cause review before restoring production traffic."
+    ],
+    disclaimer: AGENT_SHIELD_DISCLAIMER
+  };
+}
+function getFirestoreRestBase() {
+  try {
+    const cfgPath = path4.resolve(process.cwd(), "firebase-applet-config.json");
+    if (!fs3.existsSync(cfgPath)) return null;
+    const raw = JSON.parse(fs3.readFileSync(cfgPath, "utf8"));
+    const projectId = (raw.projectId || "").trim();
+    const databaseId = (raw.firestoreDatabaseId || "(default)").trim();
+    if (!projectId) return null;
+    return {
+      baseUrl: `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents`
+    };
+  } catch {
+    return null;
+  }
+}
+function parseFsString(fields, key) {
+  const val = fields?.[key]?.stringValue;
+  return typeof val === "string" ? val : "";
+}
+function parseFsInt(fields, key) {
+  const raw = fields?.[key];
+  if (!raw) return 0;
+  if (typeof raw.integerValue === "string") {
+    const n = Number.parseInt(raw.integerValue, 10);
+    return Number.isFinite(n) ? n : 0;
+  }
+  if (typeof raw.doubleValue === "number" && Number.isFinite(raw.doubleValue)) {
+    return Math.floor(raw.doubleValue);
+  }
+  return 0;
+}
+async function fetchVerifiedAgentShieldSub(idToken, uid) {
+  const rest = getFirestoreRestBase();
+  if (!rest) {
+    return { ok: false, status: 503, error: "Database configuration unavailable. Failing closed." };
+  }
+  try {
+    const res = await fetch(
+      `${rest.baseUrl}/agent_shield_subscriptions/${encodeURIComponent(uid)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${idToken}` },
+        signal: AbortSignal.timeout(6e3)
+      }
+    );
+    if (res.status === 404) {
+      const free = AGENT_SHIELD_PLANS.free;
+      return {
+        ok: true,
+        subscription: {
+          ownerId: uid,
+          planId: "free",
+          status: "active",
+          maxAgents: free.maxAgents,
+          monthlyScanLimit: free.monthlyScanLimit,
+          scansUsedThisPeriod: 0,
+          periodKey: getCurrentPeriodKey()
+        }
+      };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status === 403 ? 403 : 503,
+        error: "Unable to verify AgentShield subscription record in Firestore. Failing closed."
+      };
+    }
+    const doc = await res.json();
+    const f = doc.fields || {};
+    const rawPlan = parseFsString(f, "planId");
+    const planDef = getAgentShieldPlan(rawPlan);
+    const rawStatus = parseFsString(f, "status");
+    const status = rawStatus === "past_due" || rawStatus === "canceled" || rawStatus === "refunded" ? rawStatus : "active";
+    const maxAgents = Math.min(planDef.maxAgents, Math.max(0, parseFsInt(f, "maxAgents")));
+    const monthlyScanLimit = Math.min(
+      planDef.monthlyScanLimit,
+      Math.max(0, parseFsInt(f, "monthlyScanLimit"))
+    );
+    return {
+      ok: true,
+      subscription: {
+        ownerId: uid,
+        planId: planDef.id,
+        status,
+        maxAgents,
+        monthlyScanLimit,
+        scansUsedThisPeriod: Math.max(0, parseFsInt(f, "scansUsedThisPeriod")),
+        periodKey: parseFsString(f, "periodKey") || getCurrentPeriodKey()
+      }
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Subscription verification service unreachable. Failing closed."
+    };
+  }
+}
+async function fetchVerifiedAgentCount(idToken, uid) {
+  const rest = getFirestoreRestBase();
+  if (!rest) {
+    return { ok: false, status: 503, error: "Database configuration unavailable. Failing closed." };
+  }
+  try {
+    const res = await fetch(`${rest.baseUrl}:runQuery`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "ai_agents" }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "ownerId" },
+              op: "EQUAL",
+              value: { stringValue: uid }
+            }
+          },
+          select: { fields: [{ fieldPath: "__name__" }] },
+          limit: 250
+        }
+      }),
+      signal: AbortSignal.timeout(6e3)
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status === 403 ? 403 : 503,
+        error: "Unable to verify current AI agent count in Firestore. Failing closed."
+      };
+    }
+    const rows = await res.json();
+    const count = Array.isArray(rows) ? rows.filter((r) => Boolean(r.document)).length : 0;
+    return { ok: true, count };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Agent inventory verification service unreachable. Failing closed."
+    };
+  }
+}
+async function verifyAgentShieldPaymentInFirestore(params) {
+  const rest = getFirestoreRestBase();
+  if (!rest) {
+    return { ok: false, status: 503, error: "Database configuration unavailable." };
+  }
+  try {
+    const res = await fetch(
+      `${rest.baseUrl}/agent_shield_payments/${encodeURIComponent(params.paymentId)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${params.idToken}` },
+        signal: AbortSignal.timeout(6e3)
+      }
+    );
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status === 404 ? 404 : 403,
+        error: "Payment record could not be verified in Firestore."
+      };
+    }
+    const doc = await res.json();
+    const f = doc.fields || {};
+    const expectedPlan = AGENT_SHIELD_PLANS[params.expectedPlanId];
+    if (parseFsString(f, "ownerId") !== params.uid || parseFsString(f, "planId") !== params.expectedPlanId || parseFsString(f, "txHash") !== params.expectedTxHash || parseFsInt(f, "amountUsd") !== expectedPlan.monthlyPriceUsd || parseFsString(f, "status") !== "pending_verification") {
+      return {
+        ok: false,
+        status: 403,
+        error: "Stored payment record does not match the signed notification receipt."
+      };
+    }
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Unable to verify stored payment record. Failing closed."
+    };
+  }
+}
+function issueAgentShieldBillingReceipt(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  const payload = Buffer.from(
+    JSON.stringify({
+      typ: "agentshield_billing_receipt",
+      uid: params.uid,
+      email: params.email.toLowerCase(),
+      planId: params.planId,
+      txHash: params.txHash,
+      notes: params.notes.slice(0, 400),
+      nonce: crypto9.randomBytes(16).toString("hex"),
+      exp: nowMs + RECEIPT_TTL_MS2
+    }),
+    "utf8"
+  ).toString("base64url");
+  const sig = crypto9.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+function verifyAndConsumeAgentShieldBillingReceipt(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  const parts = params.receipt.split(".");
+  if (parts.length !== 2) {
+    return { ok: false, status: 400, error: "Invalid billing notification receipt." };
+  }
+  const [payloadB64, sigB64] = parts;
+  const expectedSig = crypto9.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
+  if (!safeEqualStrings(sigB64, expectedSig)) {
+    return { ok: false, status: 403, error: "Billing receipt signature verification failed." };
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+    if (parsed.typ !== "agentshield_billing_receipt" || parsed.uid !== params.uid || parsed.planId !== params.planId || parsed.txHash !== params.txHash || typeof parsed.nonce !== "string" || parsed.nonce.length < 16 || typeof parsed.exp !== "number" || parsed.exp < nowMs) {
+      return { ok: false, status: 403, error: "Billing receipt expired or mismatched." };
+    }
+    if (consumedBillingReceiptNonces.has(parsed.nonce)) {
+      return { ok: false, status: 409, error: "Billing notification receipt has already been used." };
+    }
+    consumedBillingReceiptNonces.set(parsed.nonce, parsed.exp);
+    return { ok: true };
+  } catch {
+    return { ok: false, status: 400, error: "Malformed billing notification receipt." };
+  }
+}
+function checkAndConsumeScanRateLimit(uid, nowMs = Date.now()) {
+  const bucket = scanRateBuckets.get(uid);
+  if (!bucket || nowMs - bucket.windowStartMs >= 6e4) {
+    scanRateBuckets.set(uid, { windowStartMs: nowMs, count: 1 });
+    return { allowed: true };
+  }
+  if (bucket.count >= MAX_SCAN_BURST_PER_MIN) {
+    const retryAfterSec = Math.max(1, Math.ceil((6e4 - (nowMs - bucket.windowStartMs)) / 1e3));
+    return { allowed: false, retryAfterSec };
+  }
+  bucket.count += 1;
+  return { allowed: true };
+}
+function syncAndCheckAgentLimit(params) {
+  const safeCount = Math.max(0, Math.floor(params.verifiedAgentCount));
+  const check = evaluateAgentRegistrationLimit(params.verifiedSubscription, safeCount);
+  serverSubSnapshots.set(params.uid, params.verifiedSubscription);
+  serverAgentCounts.set(params.uid, Math.max(serverAgentCounts.get(params.uid) ?? 0, safeCount));
+  return check;
+}
+function enforceAndIncrementServerScanQuota(params) {
+  const periodKey = params.nowPeriodKey ?? getCurrentPeriodKey();
+  const verified = params.verifiedSubscription;
+  const planDef = getAgentShieldPlan(verified.planId);
+  const existing = serverSubSnapshots.get(params.uid);
+  const verifiedUsedForPeriod = verified.periodKey === periodKey ? Math.max(0, Math.floor(verified.scansUsedThisPeriod)) : 0;
+  const shadowUsedForPeriod = existing && existing.periodKey === periodKey ? Math.max(0, Math.floor(existing.scansUsedThisPeriod)) : 0;
+  const baseUsed = Math.max(verifiedUsedForPeriod, shadowUsedForPeriod);
+  const current = {
+    ownerId: params.uid,
+    planId: planDef.id,
+    status: verified.status,
+    maxAgents: Math.min(planDef.maxAgents, Math.max(0, verified.maxAgents)),
+    monthlyScanLimit: Math.min(planDef.monthlyScanLimit, Math.max(0, verified.monthlyScanLimit)),
+    scansUsedThisPeriod: baseUsed,
+    periodKey
+  };
+  const evalResult = evaluateAgentScanQuota(current, periodKey);
+  if (!evalResult.allowed) {
+    serverSubSnapshots.set(params.uid, current);
+    return { allowed: false, reason: evalResult.reason, snapshot: current };
+  }
+  const next = {
+    ...current,
+    scansUsedThisPeriod: evalResult.effectiveUsed + 1,
+    periodKey
+  };
+  serverSubSnapshots.set(params.uid, next);
+  return { allowed: true, snapshot: next };
+}
+function recordServerPlanChange(params) {
+  const decision = evaluatePlanChange({
+    currentPlan: params.verifiedCurrentPlan,
+    targetPlan: params.targetPlan,
+    currentAgentCount: params.verifiedAgentCount
+  });
+  if (decision.ok && !decision.requiresPayment) {
+    const def = AGENT_SHIELD_PLANS[params.targetPlan];
+    const existing = serverSubSnapshots.get(params.uid);
+    const periodKey = getCurrentPeriodKey();
+    serverSubSnapshots.set(params.uid, {
+      ownerId: params.uid,
+      planId: def.id,
+      status: "active",
+      maxAgents: def.maxAgents,
+      monthlyScanLimit: def.monthlyScanLimit,
+      scansUsedThisPeriod: existing?.periodKey === periodKey ? existing.scansUsedThisPeriod : 0,
+      periodKey
+    });
+  }
+  return decision;
+}
+function getAgentShieldServerMetrics() {
+  let trackedAgents = 0;
+  for (const count of serverAgentCounts.values()) trackedAgents += count;
+  const byPlan = {
+    free: 0,
+    pro: 0,
+    business: 0,
+    enterprise: 0
+  };
+  for (const sub of serverSubSnapshots.values()) {
+    byPlan[sub.planId] = (byPlan[sub.planId] || 0) + 1;
+  }
+  return {
+    activeTrackedUsers: serverSubSnapshots.size,
+    trackedAgents,
+    planDistribution: byPlan,
+    rateBucketCount: scanRateBuckets.size,
+    stateScope: "single_instance_with_firestore_verification"
+  };
+}
+async function dispatchAgentShieldPaymentNotification(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  const prevTs = notifiedAgentPaymentHashes.get(params.txHash);
+  if (prevTs && nowMs - prevTs < 24 * 60 * 60 * 1e3) {
+    return {
+      ok: true,
+      sent: false,
+      status: "duplicate_skipped",
+      channel: "none",
+      message: "Notification already processed for this Transaction ID."
+    };
+  }
+  const plan = AGENT_SHIELD_PLANS[params.planId];
+  const cfg = getContactEnvConfig();
+  const safeNotes = (params.notes || "").trim().slice(0, 400);
+  if (cfg.resendApiKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8e3);
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cfg.resendApiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: cfg.notificationFrom,
+          to: [cfg.notificationTo],
+          reply_to: params.userEmail,
+          subject: `[AgentShield AI Billing] ${plan.name} Airtm Submission ($${plan.monthlyPriceUsd})`,
+          text: [
+            "New AgentShield AI Airtm Subscription Payment",
+            `User Email: ${params.userEmail}`,
+            `User UID: ${params.userUid}`,
+            `Plan: ${plan.name} ($${plan.monthlyPriceUsd}/mo, ${plan.maxAgents} agents, ${plan.monthlyScanLimit.toLocaleString()} scans/mo)`,
+            `Receiver: ${params.receiverEmail}`,
+            `Transaction ID: ${params.transactionId}`,
+            safeNotes ? `Notes: ${safeNotes}` : ""
+          ].filter(Boolean).join("\n"),
+          html: `
+            <div style="font-family:sans-serif;max-width:600px;color:#0f172a;">
+              <h2 style="margin:0 0 12px;">New AgentShield AI Airtm Payment</h2>
+              <p><strong>User Email:</strong> ${escapeHtml(params.userEmail)}</p>
+              <p><strong>User UID:</strong> ${escapeHtml(params.userUid)}</p>
+              <p><strong>Plan:</strong> ${escapeHtml(plan.name)} ($${plan.monthlyPriceUsd}/mo \xB7 ${plan.maxAgents} agents \xB7 ${plan.monthlyScanLimit.toLocaleString()} scans/mo)</p>
+              <p><strong>Receiver:</strong> ${escapeHtml(params.receiverEmail)}</p>
+              <p><strong>Transaction ID:</strong> ${escapeHtml(params.transactionId)}</p>
+              ${safeNotes ? `<p><strong>Notes:</strong> ${escapeHtml(safeNotes)}</p>` : ""}
+            </div>
+          `
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          sent: false,
+          status: "failed",
+          channel: "resend",
+          message: "Payment submitted, but admin notification email could not be delivered."
+        };
+      }
+      notifiedAgentPaymentHashes.set(params.txHash, nowMs);
+      return {
+        ok: true,
+        sent: true,
+        status: "sent",
+        channel: "resend",
+        message: "Payment submitted and admin notification email sent."
+      };
+    } catch {
+      return {
+        ok: false,
+        sent: false,
+        status: "failed",
+        channel: "resend",
+        message: "Payment submitted, but admin notification email timed out."
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (cfg.webhookUrl && isValidSafeWebhookUrl(cfg.webhookUrl)) {
+    try {
+      const res = await safePinnedWebhookPost({
+        rawUrl: cfg.webhookUrl,
+        body: {
+          event: "agentshield_airtm_payment_submitted",
+          userUid: params.userUid,
+          userEmail: params.userEmail,
+          planId: plan.id,
+          amountUsd: plan.monthlyPriceUsd,
+          transactionId: params.transactionId,
+          txHash: params.txHash,
+          notes: safeNotes,
+          timestamp: new Date(nowMs).toISOString()
+        },
+        timeoutMs: 8e3
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          sent: false,
+          status: "failed",
+          channel: "webhook",
+          message: "Payment submitted, but notification webhook failed."
+        };
+      }
+      notifiedAgentPaymentHashes.set(params.txHash, nowMs);
+      return {
+        ok: true,
+        sent: true,
+        status: "sent",
+        channel: "webhook",
+        message: "Payment submitted and notification dispatched."
+      };
+    } catch {
+      return {
+        ok: false,
+        sent: false,
+        status: "failed",
+        channel: "webhook",
+        message: "Payment submitted, but notification webhook was blocked or timed out."
+      };
+    }
+  }
+  return {
+    ok: true,
+    sent: false,
+    status: "provider_not_configured",
+    channel: "none",
+    message: "Payment submitted securely for admin review. Configure RESEND_API_KEY or CONTACT_WEBHOOK_URL for email alerts."
+  };
+}
+function sweepAgentShieldState(nowMs = Date.now()) {
+  let pruned = 0;
+  for (const [uid, bucket] of scanRateBuckets) {
+    if (nowMs - bucket.windowStartMs > 12e4) {
+      scanRateBuckets.delete(uid);
+      pruned += 1;
+    }
+  }
+  for (const [hash, ts] of notifiedAgentPaymentHashes) {
+    if (nowMs - ts > 24 * 60 * 60 * 1e3) {
+      notifiedAgentPaymentHashes.delete(hash);
+      pruned += 1;
+    }
+  }
+  for (const [nonce, exp] of consumedBillingReceiptNonces) {
+    if (exp <= nowMs) {
+      consumedBillingReceiptNonces.delete(nonce);
+      pruned += 1;
+    }
+  }
+  while (notifiedAgentPaymentHashes.size > MAX_NOTIFY_DEDUP) {
+    const oldest = notifiedAgentPaymentHashes.keys().next().value;
+    if (!oldest) break;
+    notifiedAgentPaymentHashes.delete(oldest);
+    pruned += 1;
+  }
+  return { pruned };
 }
 
 // server.ts
@@ -5414,7 +6864,7 @@ app.get("/api/health/live", (_req, res) => {
 });
 app.get("/api/health/ready", (_req, res) => {
   const jobs2 = getBackgroundJobStatuses();
-  const firebaseConfigPresent = fs3.existsSync(path4.resolve(process.cwd(), "firebase-applet-config.json"));
+  const firebaseConfigPresent = fs4.existsSync(path5.resolve(process.cwd(), "firebase-applet-config.json"));
   const ready = firebaseConfigPresent || Boolean((process.env.FIREBASE_PROJECT_ID || "").trim());
   res.status(ready ? 200 : 503).json({
     ok: ready,
@@ -5452,64 +6902,97 @@ app.post(
   requireAuth,
   requireUserScanGuard("url_scan"),
   async (req, res) => {
-    const parsed = urlScanSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: "Please provide a valid URL string (max 2,048 characters)." });
-      return;
-    }
-    const result = analyzeUrlStatically(parsed.data.url);
-    const threatIntel = await enrichUrlScanWithThreatIntel(
-      result.submittedUrl,
-      result.hostname,
-      result.syntaxValid
-    );
-    let riskLevel = result.riskLevel;
-    const indicators = [...result.indicators];
-    if (threatIntel?.liveLookupPerformed) {
-      if (threatIntel.overallVerdict === "malicious") {
-        riskLevel = "critical";
-        indicators.unshift({
-          label: "Live threat intelligence malicious match",
-          detail: threatIntel.summary,
-          severity: "critical"
+    try {
+      const parsed = urlScanSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type("application/json").json({ error: "Please provide a valid URL string (max 2,048 characters)." });
+        return;
+      }
+      const result = analyzeUrlStatically(parsed.data.url);
+      const threatIntel = await enrichUrlScanWithThreatIntel(
+        result.submittedUrl,
+        result.hostname,
+        result.syntaxValid
+      );
+      let riskLevel = result.riskLevel;
+      const indicators = [...result.indicators];
+      if (threatIntel?.liveLookupPerformed) {
+        if (threatIntel.overallVerdict === "malicious") {
+          riskLevel = "critical";
+          indicators.unshift({
+            label: "Live threat intelligence malicious match",
+            detail: threatIntel.summary,
+            severity: "critical"
+          });
+        } else if (threatIntel.overallVerdict === "suspicious" && riskLevel !== "critical") {
+          riskLevel = "high";
+          indicators.unshift({
+            label: "Live threat intelligence suspicious signal",
+            detail: threatIntel.summary,
+            severity: "high"
+          });
+        } else if (threatIntel.overallVerdict === "clean" && riskLevel === "inconclusive") {
+          riskLevel = "low";
+        }
+      }
+      const engineProvenance = threatIntel?.liveLookupPerformed ? "live_threat_intel" : "deterministic_static";
+      res.status(200).type("application/json").json({
+        ...result,
+        riskLevel,
+        indicators,
+        threatIntel,
+        engineProvenance
+      });
+    } catch (err) {
+      const reqCtx = req;
+      const message = err instanceof Error ? err.message : String(err);
+      captureServerError({
+        requestId: reqCtx.requestId || "unknown",
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: 500,
+        message
+      });
+      logger.error("url_scan_handler_failed", {
+        requestId: reqCtx.requestId,
+        error: message
+      });
+      if (!res.headersSent) {
+        res.status(500).type("application/json").json({
+          error: "Unable to complete static URL analysis right now. Please try again.",
+          requestId: reqCtx.requestId || void 0
         });
-      } else if (threatIntel.overallVerdict === "suspicious" && riskLevel !== "critical") {
-        riskLevel = "high";
-        indicators.unshift({
-          label: "Live threat intelligence suspicious signal",
-          detail: threatIntel.summary,
-          severity: "high"
-        });
-      } else if (threatIntel.overallVerdict === "clean" && riskLevel === "inconclusive") {
-        riskLevel = "low";
       }
     }
-    const engineProvenance = threatIntel?.liveLookupPerformed ? "live_threat_intel" : "deterministic_static";
-    res.json({
-      ...result,
-      riskLevel,
-      indicators,
-      threatIntel,
-      engineProvenance
-    });
   }
 );
 var demoPhishingSchema = z2.object({
   content: z2.string().trim().min(10, "Enter at least 10 characters to inspect.").max(FIELD_LIMITS.EXCERPT_MAX)
 });
 app.post("/api/demo/url-scan", sensitiveLimiter, (req, res) => {
-  const parsed = urlScanSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Please provide a valid URL string (max 2,048 characters)." });
-    return;
+  try {
+    const parsed = urlScanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).type("application/json").json({ error: "Please provide a valid URL string (max 2,048 characters)." });
+      return;
+    }
+    const result = analyzeUrlStatically(parsed.data.url);
+    res.status(200).type("application/json").json({
+      ...result,
+      demoMode: true,
+      engineProvenance: "demo_static",
+      sourceLabel: "Zero-SSRF Static Lexical Demo (No URL fetched, no live threat feed)"
+    });
+  } catch (err) {
+    logger.error("demo_url_scan_failed", {
+      error: err instanceof Error ? err.message : String(err)
+    });
+    if (!res.headersSent) {
+      res.status(500).type("application/json").json({
+        error: "Unable to complete demo URL analysis right now. Please try again."
+      });
+    }
   }
-  const result = analyzeUrlStatically(parsed.data.url);
-  res.json({
-    ...result,
-    demoMode: true,
-    engineProvenance: "demo_static",
-    sourceLabel: "Zero-SSRF Static Lexical Demo (No URL fetched, no live threat feed)"
-  });
 });
 var DEMO_PHISHING_PATTERNS = [
   {
@@ -5819,8 +7302,8 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto8.createHash("sha256").update(file.buffer).digest("hex");
-    const safeFileName = path4.basename(file.originalname || "uploaded-image").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
+    const sha256 = crypto10.createHash("sha256").update(file.buffer).digest("hex");
+    const safeFileName = path5.basename(file.originalname || "uploaded-image").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const detector = getImageDetectorAdapter();
     const detectorResult = await detector.analyzeImage({
       buffer: file.buffer,
@@ -5928,8 +7411,8 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto8.createHash("sha256").update(file.buffer).digest("hex");
-    const safeFileName = path4.basename(file.originalname || "uploaded-video").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
+    const sha256 = crypto10.createHash("sha256").update(file.buffer).digest("hex");
+    const safeFileName = path5.basename(file.originalname || "uploaded-video").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const videoForensics = extractVideoForensicSummary(file.buffer);
     const detector = getVideoDetectorAdapter();
     const detectorResult = await detector.analyzeVideo({
@@ -6473,7 +7956,7 @@ app.post(
     const payment = getPaymentProviderAdapter();
     const plan = SUBSCRIPTION_PLANS[parsed.data.planId];
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto8.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     res.json({
       valid: true,
       planId: plan.id,
@@ -6513,7 +7996,7 @@ app.post(
     }
     const payment = getPaymentProviderAdapter();
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto8.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const notifyResult = await dispatchAirtmPaymentNotificationEmail({
       txHash,
       userUid: req.user.uid,
@@ -6530,7 +8013,7 @@ function getFirebaseProjectNumber() {
   const envNum = (process.env.FIREBASE_PROJECT_NUMBER || "").trim();
   if (envNum) return envNum;
   try {
-    const raw = fs3.readFileSync(path4.resolve(process.cwd(), "firebase-applet-config.json"), "utf-8");
+    const raw = fs4.readFileSync(path5.resolve(process.cwd(), "firebase-applet-config.json"), "utf-8");
     const parsed = JSON.parse(raw);
     return (parsed.messagingSenderId || "").trim();
   } catch {
@@ -6993,6 +8476,495 @@ app.delete("/api/orgs/:orgId/members/:uid", requireAuth, (req, res) => {
   }
   res.json({ ok: true });
 });
+var agentPermissionSchema = z2.enum([
+  "read_kb",
+  "read_pii",
+  "write_db",
+  "send_email",
+  "execute_code",
+  "http_egress",
+  "payments",
+  "admin_tools"
+]);
+var agentEnvironmentSchema = z2.enum(["production", "staging", "development"]);
+var agentFrameworkSchema = z2.enum([
+  "langchain",
+  "openai_agents",
+  "google_adk",
+  "crewai",
+  "autogen",
+  "mcp_server",
+  "custom_api"
+]);
+var agentShieldPlanSchema = z2.enum(["free", "pro", "business", "enterprise"]);
+var agentPaidPlanSchema = z2.enum(["pro", "business", "enterprise"]);
+function requireFirebaseUser(req, res) {
+  if (!req.user || req.user.authMode !== "firebase") {
+    res.status(403).json({ error: "A verified user session is required for AgentShield AI." });
+    return false;
+  }
+  return true;
+}
+function extractBearerToken(req) {
+  const header = req.headers.authorization || "";
+  return header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+}
+app.get("/api/agentshield/plans", (_req, res) => {
+  res.json({
+    plans: AGENT_SHIELD_PLAN_ORDER.map((id) => AGENT_SHIELD_PLANS[id]),
+    disclaimer: AGENT_SHIELD_DISCLAIMER
+  });
+});
+app.post(
+  "/api/agentshield/agents/validate",
+  sensitiveLimiter,
+  requireAuth,
+  async (req, res) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const schema = z2.object({
+      name: z2.string().trim().min(2).max(AGENT_SHIELD_LIMITS.NAME_MAX),
+      ownerTeam: z2.string().trim().min(1).max(AGENT_SHIELD_LIMITS.OWNER_TEAM_MAX),
+      framework: agentFrameworkSchema,
+      environment: agentEnvironmentSchema,
+      modelName: z2.string().trim().max(AGENT_SHIELD_LIMITS.MODEL_NAME_MAX).default("unspecified"),
+      endpointHost: z2.string().trim().max(AGENT_SHIELD_LIMITS.ENDPOINT_MAX).default(""),
+      description: z2.string().trim().max(AGENT_SHIELD_LIMITS.DESCRIPTION_MAX).default(""),
+      permissions: z2.array(agentPermissionSchema).max(AGENT_SHIELD_LIMITS.MAX_PERMISSIONS),
+      allowedTools: z2.array(z2.string().trim().min(1).max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX)).max(AGENT_SHIELD_LIMITS.MAX_TOOLS),
+      isNew: z2.boolean().default(true)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid agent definition." });
+      return;
+    }
+    if (parsed.data.isNew) {
+      const idToken = extractBearerToken(req);
+      if (!idToken) {
+        res.status(401).json({ error: "Authentication token required to verify agent limits." });
+        return;
+      }
+      const [subResult, countResult] = await Promise.all([
+        fetchVerifiedAgentShieldSub(idToken, req.user.uid),
+        fetchVerifiedAgentCount(idToken, req.user.uid)
+      ]);
+      if (!subResult.ok) {
+        res.status(subResult.status).json({ error: subResult.error });
+        return;
+      }
+      if (!countResult.ok) {
+        res.status(countResult.status).json({ error: countResult.error });
+        return;
+      }
+      const capCheck = syncAndCheckAgentLimit({
+        uid: req.user.uid,
+        verifiedSubscription: subResult.subscription,
+        verifiedAgentCount: countResult.count
+      });
+      if (!capCheck.allowed) {
+        res.status(403).json({ error: capCheck.reason, maxAgents: capCheck.maxAgents });
+        return;
+      }
+    }
+    const dedupPermissions = Array.from(new Set(parsed.data.permissions));
+    const dedupTools = Array.from(new Set(parsed.data.allowedTools.map((t) => t.trim()).filter(Boolean)));
+    const risk = computeAgentRiskScore({
+      permissions: dedupPermissions,
+      environment: parsed.data.environment
+    });
+    res.json({
+      valid: true,
+      sanitized: {
+        name: parsed.data.name,
+        ownerTeam: parsed.data.ownerTeam,
+        framework: parsed.data.framework,
+        environment: parsed.data.environment,
+        modelName: parsed.data.modelName || "unspecified",
+        endpointHost: parsed.data.endpointHost,
+        description: parsed.data.description,
+        permissions: dedupPermissions,
+        allowedTools: dedupTools
+      },
+      riskScore: risk.score,
+      riskLevel: risk.level,
+      warnings: risk.warnings
+    });
+  }
+);
+app.post(
+  "/api/agentshield/scan",
+  sensitiveLimiter,
+  requireAuth,
+  async (req, res) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const rate = checkAndConsumeScanRateLimit(req.user.uid);
+    if (!rate.allowed) {
+      res.setHeader("Retry-After", String(rate.retryAfterSec ?? 60));
+      res.status(429).json({
+        error: `AgentShield scan burst limit reached. Retry in ${rate.retryAfterSec ?? 60}s.`
+      });
+      return;
+    }
+    const schema = z2.object({
+      agentId: z2.string().trim().max(128).nullable().optional(),
+      agentName: z2.string().trim().max(AGENT_SHIELD_LIMITS.NAME_MAX).optional(),
+      category: z2.enum(["prompt_injection", "tool_access", "data_leakage", "combined"]).default("combined"),
+      promptText: z2.string().max(AGENT_SHIELD_LIMITS.PROMPT_TEXT_MAX).optional(),
+      toolName: z2.string().trim().max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX).optional(),
+      toolPayload: z2.string().max(AGENT_SHIELD_LIMITS.TOOL_PAYLOAD_MAX).optional(),
+      responseText: z2.string().max(AGENT_SHIELD_LIMITS.RESPONSE_TEXT_MAX).optional(),
+      allowedTools: z2.array(z2.string().trim().max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX)).max(AGENT_SHIELD_LIMITS.MAX_TOOLS).optional(),
+      permissions: z2.array(agentPermissionSchema).max(AGENT_SHIELD_LIMITS.MAX_PERMISSIONS).optional(),
+      environment: agentEnvironmentSchema.optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid AgentShield scan payload." });
+      return;
+    }
+    const hasInput = Boolean(
+      (parsed.data.promptText || "").trim() || (parsed.data.toolName || "").trim() || (parsed.data.toolPayload || "").trim() || (parsed.data.responseText || "").trim()
+    );
+    if (!hasInput) {
+      res.status(400).json({
+        error: "Provide prompt text, tool invocation details, or agent response output to scan."
+      });
+      return;
+    }
+    const idToken = extractBearerToken(req);
+    if (!idToken) {
+      res.status(401).json({ error: "Authentication token required to verify scan quota." });
+      return;
+    }
+    const subResult = await fetchVerifiedAgentShieldSub(idToken, req.user.uid);
+    if (!subResult.ok) {
+      res.status(subResult.status).json({ error: subResult.error });
+      return;
+    }
+    const quotaResult = enforceAndIncrementServerScanQuota({
+      uid: req.user.uid,
+      verifiedSubscription: subResult.subscription
+    });
+    if (!quotaResult.allowed) {
+      res.status(429).json({
+        error: quotaResult.reason || "Monthly AgentShield scan quota exhausted.",
+        quota: {
+          planId: quotaResult.snapshot.planId,
+          scansUsedThisPeriod: quotaResult.snapshot.scansUsedThisPeriod,
+          monthlyScanLimit: quotaResult.snapshot.monthlyScanLimit,
+          periodKey: quotaResult.snapshot.periodKey
+        }
+      });
+      return;
+    }
+    const scanResult = runAgentSecurityScan({
+      agentId: parsed.data.agentId ?? null,
+      agentName: parsed.data.agentName,
+      category: parsed.data.category,
+      promptText: parsed.data.promptText,
+      toolName: parsed.data.toolName,
+      toolPayload: parsed.data.toolPayload,
+      responseText: parsed.data.responseText,
+      allowedTools: parsed.data.allowedTools,
+      permissions: parsed.data.permissions,
+      environment: parsed.data.environment
+    });
+    res.json({
+      ...scanResult,
+      quota: {
+        planId: quotaResult.snapshot.planId,
+        scansUsedThisPeriod: quotaResult.snapshot.scansUsedThisPeriod,
+        monthlyScanLimit: quotaResult.snapshot.monthlyScanLimit,
+        periodKey: quotaResult.snapshot.periodKey
+      }
+    });
+  }
+);
+app.post(
+  "/api/agentshield/recommendations",
+  sensitiveLimiter,
+  requireAuth,
+  async (req, res) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const schema = z2.object({
+      agentName: z2.string().trim().min(1).max(AGENT_SHIELD_LIMITS.NAME_MAX),
+      environment: agentEnvironmentSchema,
+      permissions: z2.array(agentPermissionSchema).max(AGENT_SHIELD_LIMITS.MAX_PERMISSIONS),
+      allowedTools: z2.array(z2.string().trim().max(AGENT_SHIELD_LIMITS.TOOL_NAME_MAX)).max(AGENT_SHIELD_LIMITS.MAX_TOOLS),
+      openAlerts: z2.number().int().min(0).max(1e3).default(0),
+      lastRiskLevel: z2.enum(["low", "medium", "high", "critical"]).nullable().optional(),
+      useAiSummary: z2.boolean().default(false)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid recommendation request." });
+      return;
+    }
+    const base = buildDeterministicRecommendations({
+      agentName: parsed.data.agentName,
+      environment: parsed.data.environment,
+      permissions: parsed.data.permissions,
+      allowedTools: parsed.data.allowedTools,
+      openAlerts: parsed.data.openAlerts,
+      lastRiskLevel: parsed.data.lastRiskLevel ?? null
+    });
+    let aiBrief = null;
+    if (parsed.data.useAiSummary && isGeminiConfigured()) {
+      try {
+        const ai = getGeminiClient();
+        if (ai) {
+          const prompt = [
+            "Provide 3 concise defensive security recommendations and 2 incident response priorities for an AI agent with the following NON-SECRET posture metadata.",
+            "Never claim protection is guaranteed. Keep it under 120 words, plain bullet text.",
+            `Environment: ${parsed.data.environment}`,
+            `Permission Scopes: ${parsed.data.permissions.join(", ") || "none"}`,
+            `Allowed Tool Count: ${parsed.data.allowedTools.length}`,
+            `Open Alerts: ${parsed.data.openAlerts}`,
+            `Risk Score: ${base.riskScore}/100 (${base.riskLevel})`
+          ].join("\n");
+          const result = await ai.models.generateContent({
+            model: DEFAULT_MODEL,
+            contents: prompt
+          });
+          aiBrief = (result.text || "").trim().slice(0, 1200) || null;
+        }
+      } catch {
+        aiBrief = null;
+      }
+    }
+    res.json({
+      ...base,
+      aiBrief,
+      source: aiBrief ? "heuristic_plus_gemini" : "deterministic_policy"
+    });
+  }
+);
+app.post(
+  "/api/agentshield/subscription/change",
+  sensitiveLimiter,
+  requireAuth,
+  async (req, res) => {
+    if (!requireFirebaseUser(req, res)) return;
+    const schema = z2.object({
+      targetPlan: agentShieldPlanSchema
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid plan change request." });
+      return;
+    }
+    if (parsed.data.targetPlan !== "free" && !req.user.emailVerified) {
+      res.status(403).json({
+        error: "Verify your email address before upgrading to a paid AgentShield AI plan."
+      });
+      return;
+    }
+    const idToken = extractBearerToken(req);
+    if (!idToken) {
+      res.status(401).json({ error: "Authentication token required to verify subscription." });
+      return;
+    }
+    const [subResult, countResult] = await Promise.all([
+      fetchVerifiedAgentShieldSub(idToken, req.user.uid),
+      fetchVerifiedAgentCount(idToken, req.user.uid)
+    ]);
+    if (!subResult.ok) {
+      res.status(subResult.status).json({ error: subResult.error });
+      return;
+    }
+    if (!countResult.ok) {
+      res.status(countResult.status).json({ error: countResult.error });
+      return;
+    }
+    const decision = recordServerPlanChange({
+      uid: req.user.uid,
+      verifiedCurrentPlan: subResult.subscription.planId,
+      targetPlan: parsed.data.targetPlan,
+      verifiedAgentCount: countResult.count
+    });
+    if (!decision.ok) {
+      res.status(409).json({ error: decision.reason, direction: decision.direction });
+      return;
+    }
+    const target = AGENT_SHIELD_PLANS[parsed.data.targetPlan];
+    const payment = getPaymentProviderAdapter();
+    res.json({
+      ok: true,
+      direction: decision.direction,
+      requiresPayment: decision.requiresPayment,
+      plan: target,
+      receiverEmail: payment.receiverEmail,
+      message: decision.requiresPayment ? `Send $${target.monthlyPriceUsd} USD via Airtm to ${payment.receiverEmail}, then submit your Transaction ID to activate ${target.name}.` : `Downgrade to ${target.name} approved (up to ${target.maxAgents} agents, ${target.monthlyScanLimit.toLocaleString()} scans/month).`
+    });
+  }
+);
+app.post(
+  "/api/agentshield/billing/validate",
+  sensitiveLimiter,
+  requireAuth,
+  (req, res) => {
+    if (!requireFirebaseUser(req, res)) return;
+    if (!req.user.emailVerified || !req.user.email) {
+      res.status(403).json({
+        error: "A verified email address is required for paid AgentShield AI billing operations."
+      });
+      return;
+    }
+    const schema = z2.object({
+      planId: agentPaidPlanSchema,
+      transactionId: z2.string().trim().min(6, "Airtm Transaction ID must be at least 6 characters.").max(64, "Airtm Transaction ID must be 64 characters or fewer.").regex(AIRTM_TRANSACTION_ID_PATTERN, "Invalid Airtm Transaction ID format."),
+      notes: z2.string().trim().max(400).optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid payment submission." });
+      return;
+    }
+    const payment = getPaymentProviderAdapter();
+    const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
+    const normalizedTxId = parsed.data.transactionId.trim();
+    const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const safeNotes = (parsed.data.notes || "").slice(0, 400);
+    const notificationReceipt = issueAgentShieldBillingReceipt({
+      uid: req.user.uid,
+      email: req.user.email,
+      planId: plan.id,
+      txHash,
+      notes: safeNotes
+    });
+    res.json({
+      valid: true,
+      planId: plan.id,
+      planName: plan.name,
+      amountUsd: plan.monthlyPriceUsd,
+      maxAgents: plan.maxAgents,
+      monthlyScanLimit: plan.monthlyScanLimit,
+      receiverEmail: payment.receiverEmail,
+      transactionId: normalizedTxId,
+      txHash,
+      notes: safeNotes,
+      notificationReceipt
+    });
+  }
+);
+app.post(
+  "/api/agentshield/billing/notify",
+  sensitiveLimiter,
+  requireAuth,
+  async (req, res) => {
+    if (!requireFirebaseUser(req, res)) return;
+    if (!req.user?.emailVerified || !req.user?.email) {
+      res.status(403).json({
+        error: "A verified email address is required for paid billing notifications."
+      });
+      return;
+    }
+    const schema = z2.object({
+      paymentId: z2.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+      planId: agentPaidPlanSchema,
+      transactionId: z2.string().trim().min(6).max(64).regex(AIRTM_TRANSACTION_ID_PATTERN),
+      notes: z2.string().trim().max(400).optional(),
+      notificationReceipt: z2.string().min(16).max(2048)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid AgentShield notification request." });
+      return;
+    }
+    const idToken = extractBearerToken(req);
+    if (!idToken) {
+      res.status(401).json({ error: "Authentication token required to verify payment record." });
+      return;
+    }
+    const normalizedTxId = parsed.data.transactionId.trim();
+    const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const receiptCheck = verifyAndConsumeAgentShieldBillingReceipt({
+      receipt: parsed.data.notificationReceipt,
+      uid: req.user.uid,
+      planId: parsed.data.planId,
+      txHash
+    });
+    if (!receiptCheck.ok) {
+      res.status(receiptCheck.status).json({ error: receiptCheck.error });
+      return;
+    }
+    const paymentCheck = await verifyAgentShieldPaymentInFirestore({
+      idToken,
+      uid: req.user.uid,
+      paymentId: parsed.data.paymentId,
+      expectedPlanId: parsed.data.planId,
+      expectedTxHash: txHash
+    });
+    if (!paymentCheck.ok) {
+      res.status(paymentCheck.status).json({ error: paymentCheck.error });
+      return;
+    }
+    const payment = getPaymentProviderAdapter();
+    const result = await dispatchAgentShieldPaymentNotification({
+      txHash,
+      userUid: req.user.uid,
+      userEmail: req.user.email,
+      planId: parsed.data.planId,
+      transactionId: normalizedTxId,
+      receiverEmail: payment.receiverEmail,
+      notes: parsed.data.notes
+    });
+    res.status(result.ok ? 200 : 502).json(result);
+  }
+);
+app.post(
+  "/api/admin/agentshield/billing/refund",
+  sensitiveLimiter,
+  requireAdminAuth,
+  (req, res) => {
+    const schema = z2.object({
+      paymentId: z2.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+      uid: z2.string().trim().min(1).max(128),
+      planId: agentPaidPlanSchema,
+      amountUsd: z2.number().finite().positive().max(1e5),
+      currentPaymentStatus: z2.enum(["pending_verification", "approved", "rejected", "refunded"]),
+      reason: z2.string().trim().max(400).optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid refund request." });
+      return;
+    }
+    const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
+    if (parsed.data.currentPaymentStatus !== "approved") {
+      res.status(409).json({ error: "Only approved AgentShield payments can be refunded." });
+      return;
+    }
+    if (parsed.data.amountUsd !== plan.monthlyPriceUsd) {
+      res.status(400).json({
+        error: `Refund amount mismatch for ${plan.name} (expected $${plan.monthlyPriceUsd} USD).`
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      approved: true,
+      paymentId: parsed.data.paymentId,
+      uid: parsed.data.uid,
+      planId: parsed.data.planId,
+      amountUsd: plan.monthlyPriceUsd,
+      subscriptionStatus: "refunded",
+      maxAgents: 0,
+      monthlyScanLimit: 0,
+      summary: `Refunded AgentShield ${plan.name} ($${plan.monthlyPriceUsd} USD). ${parsed.data.reason || ""}`.trim(),
+      checkedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  }
+);
+app.get("/api/admin/agentshield/overview", requireAdminAuth, (_req, res) => {
+  res.json({
+    ok: true,
+    metrics: getAgentShieldServerMetrics(),
+    plans: AGENT_SHIELD_PLAN_ORDER.map((id) => AGENT_SHIELD_PLANS[id]),
+    disclaimer: AGENT_SHIELD_DISCLAIMER,
+    checkedAt: (/* @__PURE__ */ new Date()).toISOString()
+  });
+});
 app.all("/api/*", (req, res) => {
   res.status(404).json({
     error: "API endpoint not found.",
@@ -7000,20 +8972,24 @@ app.all("/api/*", (req, res) => {
   });
 });
 app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      res.status(413).json({
+      res.status(413).type("application/json").json({
         error: "Uploaded file exceeds the allowed size limit.",
         requestId: req.requestId
       });
       return;
     }
-    res.status(400).json({ error: "Invalid file upload request.", requestId: req.requestId });
+    res.status(400).type("application/json").json({ error: "Invalid file upload request.", requestId: req.requestId });
     return;
   }
   const parseErr = err;
   if (err instanceof SyntaxError && (parseErr.type === "entity.parse.failed" || parseErr.status === 400)) {
-    res.status(400).json({ error: "Invalid JSON request body.", requestId: req.requestId });
+    res.status(400).type("application/json").json({ error: "Invalid JSON request body.", requestId: req.requestId });
     return;
   }
   if (err) {
@@ -7031,7 +9007,7 @@ app.use((err, req, res, next) => {
       route: req.originalUrl.split("?")[0],
       error: message
     });
-    res.status(500).json({
+    res.status(500).type("application/json").json({
       error: "An unexpected server error occurred.",
       requestId: req.requestId
     });
@@ -7050,12 +9026,14 @@ async function startServer() {
       const billing = sweepBillingState();
       const contact = sweepContactSecurityState();
       const enterprise = sweepEnterpriseSecurityState();
+      const agentShield = sweepAgentShieldState();
       logger.debug("memory_state_hygiene_complete", {
         prunedQuotaUsers: quota.prunedUsers,
         prunedIntelEntries: intel.removed,
         prunedBillingEvents: billing.pruned,
         prunedContactEntries: contact.pruned,
-        prunedSessions: enterprise.prunedSessions
+        prunedSessions: enterprise.prunedSessions,
+        prunedAgentShieldEntries: agentShield.pruned
       });
     }
   });
@@ -7084,8 +9062,8 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path4.resolve(process.cwd(), "dist");
-    if (fs3.existsSync(distDir)) {
+    const distDir = path5.resolve(process.cwd(), "dist");
+    if (fs4.existsSync(distDir)) {
       app.use(
         express.static(distDir, {
           maxAge: "1y",
@@ -7095,7 +9073,7 @@ async function startServer() {
       );
       app.get("*", (_req, res) => {
         res.setHeader("Cache-Control", "no-cache");
-        res.sendFile(path4.join(distDir, "index.html"));
+        res.sendFile(path5.join(distDir, "index.html"));
       });
     }
   }

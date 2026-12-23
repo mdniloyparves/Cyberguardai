@@ -31,29 +31,27 @@ import type { AgentShieldTab } from '../lib/routing';
 
 function formatFirestoreLoadError(reason: unknown): string {
   const raw = reason instanceof Error ? reason.message : String(reason || '');
+  let message = raw;
+  let pathLabel = '';
   try {
     const parsed = JSON.parse(raw) as { error?: string; path?: string };
     if (parsed && typeof parsed.error === 'string') {
-      const lower = parsed.error.toLowerCase();
-      if (lower.includes('permission') || lower.includes('insufficient')) {
-        return 'Firestore security rules for AgentShield AI are not active yet. You can still explore all 6 tabs in Simulated Demo mode.';
-      }
-      if (lower.includes('index') || lower.includes('precondition')) {
-        return 'AgentShield AI Firestore indexes are still building or not yet deployed. You can continue in Simulated Demo mode.';
-      }
-      return parsed.path ? `${parsed.error} (${parsed.path})` : parsed.error;
+      message = parsed.error;
+      pathLabel = typeof parsed.path === 'string' && parsed.path ? ` (${parsed.path})` : '';
     }
   } catch {
     // Plain error message
   }
-  const lower = raw.toLowerCase();
+  const lower = message.toLowerCase();
   if (lower.includes('permission') || lower.includes('insufficient')) {
     return 'Firestore security rules for AgentShield AI are not active yet. You can still explore all 6 tabs in Simulated Demo mode.';
   }
   if (lower.includes('index') || lower.includes('precondition')) {
     return 'AgentShield AI Firestore indexes are still building or not yet deployed. You can continue in Simulated Demo mode.';
   }
-  return raw || 'Unable to load AgentShield AI workspace data. Confirm Firestore rules and indexes are deployed.';
+  return message
+    ? `${message}${pathLabel}`
+    : 'Unable to load AgentShield AI workspace data. Confirm Firestore rules and indexes are deployed.';
 }
 
 export interface AgentShieldPageProps {

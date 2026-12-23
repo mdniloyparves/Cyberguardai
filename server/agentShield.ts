@@ -21,6 +21,7 @@ import {
   type AgentShieldSubscriptionSnapshot,
 } from '../shared/agentShield.ts';
 import { getCurrentPeriodKey } from '../shared/scanQuotaPolicy.ts';
+import { escapeHtml, safeEqualStrings } from './utils.ts';
 import {
   getContactEnvConfig,
   isBlockedIpAddress,
@@ -45,15 +46,6 @@ const consumedBillingReceiptNonces = new Map<string, number>();
 const serverSubSnapshots = new Map<string, AgentShieldSubscriptionSnapshot>();
 const serverAgentCounts = new Map<string, number>();
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function luhnCheck(digits: string): boolean {
   const clean = digits.replace(/\D/g, '');
   if (clean.length < 13 || clean.length > 19) return false;
@@ -73,13 +65,6 @@ function luhnCheck(digits: string): boolean {
 
 function redactSecret(_raw: string, label = 'SECRET'): string {
   return `[REDACTED-${label}]`;
-}
-
-function safeEqualStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 // ---------- 1. Prompt Injection Detection ----------

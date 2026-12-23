@@ -10,6 +10,7 @@ import {
   type ContactSecurityConfigResponse,
   type ContactValidationResponse,
 } from '../shared/types.ts';
+import { escapeHtml, safeEqualStrings } from './utils.ts';
 
 // Ephemeral HMAC key fallback (never written to disk or .env.example)
 const CONTACT_SECURITY_SECRET =
@@ -71,13 +72,6 @@ function pruneReceipts(now: number): void {
   for (const [k, rec] of pendingReceipts) {
     if (rec.expiresAt <= now || rec.consumed) pendingReceipts.delete(k);
   }
-}
-
-function safeEqualStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 function signPayload(payloadB64: string): string {
@@ -810,15 +804,6 @@ export function consumeSubmissionReceipt(
   }
   stored.consumed = true;
   return { ok: true, receipt: stored };
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 export async function dispatchContactNotificationEmail(

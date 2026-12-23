@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type { NextFunction, Request, Response } from 'express';
 import { isSessionRevoked } from './enterpriseSecurity.ts';
+import { safeEqualStrings } from './utils.ts';
 
 const CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -61,13 +62,6 @@ export function getAdminPasscodeStatus(): {
     envConfigured: envPass.length > 0,
     policySatisfied: isStrongAdminPassword(envPass),
   };
-}
-
-function safeEqualStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 export function verifyAdminPasscode(password: string): boolean {

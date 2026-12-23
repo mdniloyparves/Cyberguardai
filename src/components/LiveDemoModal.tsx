@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Link2,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { IndicatorFinding, RiskLevel } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
+import { parseJsonResponse } from '../lib/http';
 import type { PublicRoute } from './PublicLayout';
 import { RiskLabel } from './RiskText';
 
@@ -119,11 +120,8 @@ export function LiveDemoModal({ open, onClose, onNavigate }: LiveDemoModalProps)
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: value }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Demo URL scan failed.');
-      }
-      setUrlResult(data as DemoUrlScanResult);
+      const data = await parseJsonResponse<DemoUrlScanResult>(res, 'Demo URL scan failed.');
+      setUrlResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to run demo URL scan.');
     } finally {
@@ -145,11 +143,8 @@ export function LiveDemoModal({ open, onClose, onNavigate }: LiveDemoModalProps)
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: value }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Demo phishing triage failed.');
-      }
-      setPhishingResult(data as DemoPhishingResult);
+      const data = await parseJsonResponse<DemoPhishingResult>(res, 'Demo phishing triage failed.');
+      setPhishingResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to run demo phishing scan.');
     } finally {
