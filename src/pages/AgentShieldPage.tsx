@@ -63,7 +63,7 @@ export function AgentShieldPage({
   initialTab = 'overview',
   onTabChange,
 }: AgentShieldPageProps) {
-  const { user, getIdToken } = useAuth();
+  const { user, profile, getIdToken } = useAuth();
   const [tab, setTab] = useState<AgentShieldTab>(initialTab);
   const [demoMode, setDemoMode] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -337,6 +337,7 @@ export function AgentShieldPage({
         <AgentShieldBillingTab
           uid={user.uid}
           userEmail={user.email || 'unknown@cyberguard.local'}
+          userName={profile?.displayName || user.displayName || ''}
           subscription={subscription}
           agentCount={agents.length}
           payments={payments}

@@ -16,6 +16,7 @@ import {
   type PlanId,
 } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
+import { formatReadableError, sendPaymentToFormspree, validateAirtmWithServer } from '../lib/http';
 import { submitAirtmPayment } from '../services/firestoreService';
 import type { PublicRoute } from './PublicLayout';
 
@@ -32,7 +33,7 @@ export function SubscriptionCheckoutModal({
   onClose,
   onNavigate,
 }: SubscriptionCheckoutModalProps) {
-  const { user, getIdToken, refreshUserData } = useAuth();
+  const { user, profile, getIdToken, refreshUserData } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<'pro' | 'business'>(
     initialPlan === 'business' ? 'business' : 'pro',
   );
@@ -113,44 +114,13 @@ export function SubscriptionCheckoutModal({
         token = await getIdToken(false).catch(() => null);
       }
 
-      let validatedTxId = submittedTxId;
-      let validatedNotes = trimmedNotes;
-      try {
-        const valRes = await fetch('/api/billing/airtm/validate', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            planId: selectedPlan,
-            transactionId: submittedTxId,
-            notes: trimmedNotes,
-          }),
+      const { transactionId: validatedTxId, notes: validatedNotes } =
+        await validateAirtmWithServer({
+          planId: selectedPlan,
+          transactionId: submittedTxId,
+          notes: trimmedNotes,
+          token,
         });
-        const valData = (await valRes.json().catch(() => ({}))) as {
-          error?: string;
-          transactionId?: string;
-          notes?: string;
-        };
-        if (valRes.ok) {
-          validatedTxId = valData.transactionId || submittedTxId;
-          validatedNotes = valData.notes ?? trimmedNotes;
-        } else if (valRes.status === 401) {
-          console.warn('Backend token validation returned 401; continuing with refreshed Firebase session:', valData.error);
-        } else {
-          throw new Error(valData.error || 'Could not validate Airtm submission.');
-        }
-      } catch (valErr) {
-        if (
-          valErr instanceof Error &&
-          !valErr.message.toLowerCase().includes('fetch') &&
-          !valErr.message.toLowerCase().includes('network')
-        ) {
-          throw valErr;
-        }
-        console.warn('Backend validation unreachable; continuing with refreshed Firebase session.');
-      }
 
       await submitAirtmPayment({
         uid: user.uid,
@@ -158,6 +128,22 @@ export function SubscriptionCheckoutModal({
         planId: selectedPlan,
         transactionId: validatedTxId,
         notes: validatedNotes,
+      });
+
+      // Fire background Formspree notification (Accept: application/json) without redirecting client
+      const clientName =
+        profile?.displayName?.trim() ||
+        user.displayName?.trim() ||
+        submittedUserEmail.split('@')[0];
+      void sendPaymentToFormspree({
+        clientName,
+        clientEmail: submittedUserEmail,
+        planName: submittedPlanName,
+        amountUsd: planObj.monthlyPriceUsd,
+        paymentMethod: 'Airtm',
+        transactionId: validatedTxId,
+        notes: validatedNotes,
+        product: 'CyberGuard AI',
       });
 
       // Notify strictly server-side ONLY after Firestore payment record & TX claim commit succeeds
@@ -180,15 +166,15 @@ export function SubscriptionCheckoutModal({
       setPaymentNotes('');
       setStatusMsg({
         type: 'ok',
-        text: `Transaction ID submitted for ${submittedPlanName} ($${planObj.monthlyPriceUsd}). An administrator will verify the Airtm transfer to ${AIRTM_RECEIVER_EMAIL} and activate your plan.`,
+        text: `Transaction ID submitted for ${submittedPlanName} ($${planObj.monthlyPriceUsd}). Status: Pending Verification. An administrator will verify the Airtm transfer to ${AIRTM_RECEIVER_EMAIL} and activate your plan.`,
       });
       await refreshUserData();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to submit Airtm payment.';
+      const msg = formatReadableError(err, 'Unable to submit Airtm payment.');
       setStatusMsg({
         type: 'err',
-        text: msg.toLowerCase().includes('token') || msg.toLowerCase().includes('audience')
-          ? 'Your session token could not be verified. Please sign out and sign back in, then retry.'
+        text: msg.toLowerCase().includes('audience')
+          ? 'Your session token does not match this Firebase project. Please sign out and sign back in, then retry.'
           : msg,
       });
     } finally {

@@ -10,10 +10,10 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
-  type Timestamp,
 } from 'firebase/firestore';
 import {
   AIRTM_RECEIVER_EMAIL,
@@ -38,7 +38,7 @@ import {
   evaluateSubscriptionQuota,
   getCurrentPeriodKey,
 } from '../../shared/scanQuotaPolicy';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 export { evaluateSubscriptionQuota, getCurrentPeriodKey };
 
@@ -905,15 +905,21 @@ export async function submitAirtmPayment(params: {
   transactionId: string;
   notes?: string;
 }): Promise<AirtmPaymentDoc> {
+  if (!auth.currentUser || auth.currentUser.uid !== params.uid) {
+    throw new Error('Your sign-in session is missing or changed. Please sign in again and retry.');
+  }
   const normalizedTx = params.transactionId.trim();
   if (!AIRTM_TRANSACTION_ID_PATTERN.test(normalizedTx)) {
     throw new Error(
       'Enter a valid Airtm Transaction ID (6–64 letters, numbers, hyphens, or underscores).',
     );
   }
-  const normalizedEmail = params.email.trim().toLowerCase().slice(0, 254);
-  if (!normalizedEmail || !normalizedEmail.includes('@')) {
-    throw new Error('A verified account email is required before submitting a payment.');
+  if (params.planId !== 'pro' && params.planId !== 'business') {
+    throw new Error('Select a valid paid plan (Pro or Business) before submitting.');
+  }
+  const canonicalEmail = (auth.currentUser.email || params.email || '').trim().toLowerCase().slice(0, 254);
+  if (!canonicalEmail || !canonicalEmail.includes('@')) {
+    throw new Error('An account email address is required before submitting a payment.');
   }
   const txHash = await sha256Hex(normalizedTx.toLowerCase());
   const plan = SUBSCRIPTION_PLANS[params.planId];
@@ -931,7 +937,7 @@ export async function submitAirtmPayment(params: {
     });
     batch.set(paymentRef, {
       ownerId: params.uid,
-      userEmail: normalizedEmail,
+      userEmail: canonicalEmail,
       planId: params.planId,
       amountUsd: plan.monthlyPriceUsd,
       receiverEmail: AIRTM_RECEIVER_EMAIL,
@@ -944,25 +950,98 @@ export async function submitAirtmPayment(params: {
     });
     await batch.commit();
   } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code || '').toLowerCase()
+        : '';
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('already exists')) {
+    const lowerMsg = msg.toLowerCase();
+
+    if (code === 'already-exists' || lowerMsg.includes('already exists')) {
       throw new Error(
-        'This Airtm Transaction ID has already been submitted or could not be verified. Each Transaction ID can only be used once.',
+        `Duplicate Transaction ID: "${normalizedTx}" has already been submitted. Each Transaction ID can only be used once.`,
       );
     }
+
+    if (code === 'permission-denied' || lowerMsg.includes('permission')) {
+      let ownDuplicate = false;
+      try {
+        const claimSnap = await getDoc(claimRef);
+        ownDuplicate = claimSnap.exists();
+      } catch {
+        // Claim is unreadable either because it belongs to another user or due to rules/auth denial
+      }
+      if (ownDuplicate) {
+        throw new Error(
+          `Duplicate Transaction ID: "${normalizedTx}" was already submitted on your account. Each Transaction ID can only be used once.`,
+        );
+      }
+      handleFirestoreError(err, OperationType.CREATE, `airtm_payments/${paymentRef.id}`);
+    }
+
+    if (code === 'unauthenticated') {
+      throw new Error('Authentication expired (unauthenticated). Please sign out and sign back in, then retry.');
+    }
+
+    if (
+      code === 'unavailable' ||
+      code === 'deadline-exceeded' ||
+      lowerMsg.includes('offline') ||
+      lowerMsg.includes('network')
+    ) {
+      throw new Error(
+        `Network error (${code || 'unavailable'}): Could not save to Firestore. Check your internet connection and retry.`,
+      );
+    }
+
+    if (code === 'resource-exhausted') {
+      throw new Error(
+        'Database quota exceeded (resource-exhausted). Please try again later.',
+      );
+    }
+
     handleFirestoreError(err, OperationType.CREATE, `airtm_payments/${paymentRef.id}`);
   }
 
-  await writeAuditLog({
-    ownerId: params.uid,
-    actorEmail: normalizedEmail,
-    eventType: 'airtm_payment_submitted',
-    targetResource: `airtm_payments/${paymentRef.id}`,
-    details: `Submitted Airtm TX ${normalizedTx} for ${plan.name} ($${plan.monthlyPriceUsd}) to ${AIRTM_RECEIVER_EMAIL}.`,
-  });
+  // Non-blocking audit log so a transient failure never reports a committed payment as failed
+  try {
+    await writeAuditLog({
+      ownerId: params.uid,
+      actorEmail: canonicalEmail,
+      eventType: 'airtm_payment_submitted',
+      targetResource: `airtm_payments/${paymentRef.id}`,
+      details: `Submitted Airtm TX ${normalizedTx} for ${plan.name} ($${plan.monthlyPriceUsd}) to ${AIRTM_RECEIVER_EMAIL}.`,
+    });
+  } catch (auditErr) {
+    console.warn('Airtm payment saved, but audit log write failed:', auditErr);
+  }
 
-  const saved = await getDoc(paymentRef);
-  return { id: saved.id, ...(saved.data() as Omit<AirtmPaymentDoc, 'id'>) };
+  const nowTs = Timestamp.now();
+  const optimisticDoc: AirtmPaymentDoc = {
+    id: paymentRef.id,
+    ownerId: params.uid,
+    userEmail: canonicalEmail,
+    planId: params.planId,
+    amountUsd: plan.monthlyPriceUsd,
+    receiverEmail: AIRTM_RECEIVER_EMAIL,
+    transactionId: normalizedTx,
+    txHash,
+    notes: safeNotes,
+    status: 'pending_verification',
+    createdAt: nowTs,
+    updatedAt: nowTs,
+  };
+
+  try {
+    const saved = await getDoc(paymentRef);
+    if (saved.exists()) {
+      return { id: saved.id, ...(saved.data() as Omit<AirtmPaymentDoc, 'id'>) };
+    }
+  } catch (readErr) {
+    console.warn('Airtm payment committed, using immediate local record while readback retries:', readErr);
+  }
+
+  return optimisticDoc;
 }
 
 export async function listUserAirtmPayments(uid: string, maxRows = 25): Promise<AirtmPaymentDoc[]> {

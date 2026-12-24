@@ -12,6 +12,7 @@ import {
   type AgentShieldPlanId,
 } from '../../../shared/agentShield';
 import { AIRTM_RECEIVER_EMAIL } from '../../../shared/types';
+import { sendPaymentToFormspree } from '../../lib/http';
 import {
   createAgentShieldReport,
   deleteAgentShieldReport,
@@ -477,6 +478,7 @@ export function AgentShieldReportsTab({
 export function AgentShieldBillingTab({
   uid,
   userEmail,
+  userName = '',
   subscription,
   agentCount,
   payments,
@@ -485,6 +487,7 @@ export function AgentShieldBillingTab({
 }: {
   uid: string;
   userEmail: string;
+  userName?: string;
   subscription: AgentShieldSubDoc | null;
   agentCount: number;
   payments: AgentShieldPaymentDoc[];
@@ -566,6 +569,19 @@ export function AgentShieldBillingTab({
         planId: checkoutPlan,
         transactionId: valData.transactionId,
         notes: valData.notes,
+      });
+
+      // Fire background Formspree notification (Accept: application/json) without redirecting client
+      const selectedPlanObj = AGENT_SHIELD_PLANS[checkoutPlan];
+      void sendPaymentToFormspree({
+        clientName: userName.trim() || userEmail.split('@')[0],
+        clientEmail: userEmail,
+        planName: selectedPlanObj.name,
+        amountUsd: selectedPlanObj.monthlyPriceUsd,
+        paymentMethod: 'Airtm',
+        transactionId: valData.transactionId,
+        notes: valData.notes,
+        product: 'AgentShield AI',
       });
 
       // Best-effort server notification using the single-use signed receipt and stored paymentId

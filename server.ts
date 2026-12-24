@@ -185,7 +185,7 @@ function buildProductionCsp(): string {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.googleusercontent.com",
     "media-src 'self' blob:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://challenges.cloudflare.com wss://*.firebaseio.com",
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://challenges.cloudflare.com https://formspree.io wss://*.firebaseio.com",
     "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://challenges.cloudflare.com",
   ];
   if (safeFrameAncestors) {
@@ -276,6 +276,16 @@ const sensitiveLimiter = rateLimit({
   keyGenerator: rateLimitKey,
   validate: { xForwardedForHeader: false, default: true },
   message: { error: 'Rate limit reached for analysis endpoints. Please retry shortly.' },
+});
+
+const airtmValidateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey,
+  validate: { xForwardedForHeader: false, default: true },
+  message: { error: 'Too many Airtm validation attempts. Please wait a minute and try again.' },
 });
 
 const promoTtsLimiter = rateLimit({
@@ -1717,103 +1727,147 @@ app.post('/api/billing/checkout-intent', requireAuth, (req: AuthenticatedRequest
 
 app.post(
   '/api/billing/airtm/validate',
-  sensitiveLimiter,
+  airtmValidateLimiter,
   requireAuth,
   (req: AuthenticatedRequest, res: Response) => {
-    const schema = z.object({
-      planId: z.enum(['pro', 'business']),
-      transactionId: z
-        .string()
-        .trim()
-        .min(6, 'Airtm Transaction ID must be at least 6 characters.')
-        .max(64, 'Airtm Transaction ID must be 64 characters or fewer.')
-        .regex(
-          AIRTM_TRANSACTION_ID_PATTERN,
-          'Transaction ID may contain only letters, numbers, hyphens, and underscores.',
-        ),
-      notes: z.string().trim().max(400).optional(),
-    });
-
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Invalid Airtm payment submission.',
+    try {
+      const schema = z.object({
+        planId: z.enum(['pro', 'business']),
+        transactionId: z
+          .string()
+          .trim()
+          .min(6, 'Airtm Transaction ID must be at least 6 characters.')
+          .max(64, 'Airtm Transaction ID must be 64 characters or fewer.')
+          .regex(
+            AIRTM_TRANSACTION_ID_PATTERN,
+            'Transaction ID may contain only letters, numbers, hyphens, and underscores.',
+          ),
+        notes: z.string().trim().max(400).nullish(),
       });
-      return;
+
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        const fieldLabel = firstIssue?.path?.length ? `${firstIssue.path.join('.')}: ` : '';
+        res
+          .status(400)
+          .type('application/json')
+          .json({
+            error: firstIssue?.message
+              ? `${fieldLabel}${firstIssue.message}`
+              : 'Invalid Airtm payment submission.',
+          });
+        return;
+      }
+
+      const payment = getPaymentProviderAdapter();
+      const plan = SUBSCRIPTION_PLANS[parsed.data.planId];
+      const normalizedTxId = parsed.data.transactionId.trim();
+      const txHash = crypto
+        .createHash('sha256')
+        .update(normalizedTxId.toLowerCase())
+        .digest('hex');
+
+      res.status(200).type('application/json').json({
+        valid: true,
+        planId: plan.id,
+        amountUsd: plan.monthlyPriceUsd,
+        receiverEmail: payment.receiverEmail,
+        transactionId: normalizedTxId,
+        txHash,
+        notes: (parsed.data.notes || '').slice(0, 400),
+      });
+    } catch (err) {
+      const reqCtx = req as RequestWithContext;
+      const message = err instanceof Error ? err.message : String(err);
+      captureServerError({
+        requestId: reqCtx.requestId || 'unknown',
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: 500,
+        message,
+      });
+      logger.error('airtm_validate_failed', {
+        requestId: reqCtx.requestId,
+        error: message,
+      });
+      if (!res.headersSent) {
+        res.status(500).type('application/json').json({
+          error: 'Server error while validating Airtm submission. Please try again.',
+          requestId: reqCtx.requestId || undefined,
+        });
+      }
     }
-
-    const payment = getPaymentProviderAdapter();
-    const plan = SUBSCRIPTION_PLANS[parsed.data.planId];
-    const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto
-      .createHash('sha256')
-      .update(normalizedTxId.toLowerCase())
-      .digest('hex');
-
-    res.json({
-      valid: true,
-      planId: plan.id,
-      amountUsd: plan.monthlyPriceUsd,
-      receiverEmail: payment.receiverEmail,
-      transactionId: normalizedTxId,
-      txHash,
-      notes: (parsed.data.notes || '').slice(0, 400),
-    });
   },
 );
 
 app.post(
   '/api/billing/airtm/notify',
-  sensitiveLimiter,
+  airtmValidateLimiter,
   requireAuth,
   async (req: AuthenticatedRequest, res: Response) => {
-    if (!req.user || req.user.authMode !== 'firebase' || !req.user.email) {
-      res.status(403).json({
-        error: 'A verified user session with an email address is required to send payment notifications.',
+    try {
+      if (!req.user || req.user.authMode !== 'firebase' || !req.user.email) {
+        res.status(403).type('application/json').json({
+          error: 'A verified user session with an email address is required to send payment notifications.',
+        });
+        return;
+      }
+
+      const schema = z.object({
+        planId: z.enum(['pro', 'business']),
+        transactionId: z
+          .string()
+          .trim()
+          .min(6, 'Airtm Transaction ID must be at least 6 characters.')
+          .max(64, 'Airtm Transaction ID must be 64 characters or fewer.')
+          .regex(
+            AIRTM_TRANSACTION_ID_PATTERN,
+            'Transaction ID may contain only letters, numbers, hyphens, and underscores.',
+          ),
+        notes: z.string().trim().max(400).nullish(),
       });
-      return;
-    }
 
-    const schema = z.object({
-      planId: z.enum(['pro', 'business']),
-      transactionId: z
-        .string()
-        .trim()
-        .min(6, 'Airtm Transaction ID must be at least 6 characters.')
-        .max(64, 'Airtm Transaction ID must be 64 characters or fewer.')
-        .regex(
-          AIRTM_TRANSACTION_ID_PATTERN,
-          'Transaction ID may contain only letters, numbers, hyphens, and underscores.',
-        ),
-      notes: z.string().trim().max(400).optional(),
-    });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type('application/json').json({
+          error: parsed.error.issues[0]?.message || 'Invalid Airtm notification payload.',
+        });
+        return;
+      }
 
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Invalid Airtm notification payload.',
+      const payment = getPaymentProviderAdapter();
+      const normalizedTxId = parsed.data.transactionId.trim();
+      const txHash = crypto
+        .createHash('sha256')
+        .update(normalizedTxId.toLowerCase())
+        .digest('hex');
+
+      const notifyResult = await dispatchAirtmPaymentNotificationEmail({
+        txHash,
+        userUid: req.user.uid,
+        userEmail: req.user.email,
+        planId: parsed.data.planId,
+        transactionId: normalizedTxId,
+        receiverEmail: payment.receiverEmail,
+        notes: parsed.data.notes ?? undefined,
       });
-      return;
+
+      res.status(notifyResult.ok ? 200 : 502).type('application/json').json(notifyResult);
+    } catch (err) {
+      const reqCtx = req as RequestWithContext;
+      const message = err instanceof Error ? err.message : String(err);
+      logger.error('airtm_notify_failed', {
+        requestId: reqCtx.requestId,
+        error: message,
+      });
+      if (!res.headersSent) {
+        res.status(500).type('application/json').json({
+          error: 'Could not dispatch payment notification email.',
+          requestId: reqCtx.requestId || undefined,
+        });
+      }
     }
-
-    const payment = getPaymentProviderAdapter();
-    const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto
-      .createHash('sha256')
-      .update(normalizedTxId.toLowerCase())
-      .digest('hex');
-
-    const notifyResult = await dispatchAirtmPaymentNotificationEmail({
-      txHash,
-      userUid: req.user.uid,
-      userEmail: req.user.email,
-      planId: parsed.data.planId,
-      transactionId: normalizedTxId,
-      receiverEmail: payment.receiverEmail,
-      notes: parsed.data.notes,
-    });
-
-    res.status(notifyResult.ok ? 200 : 502).json(notifyResult);
   },
 );
 
