@@ -68,7 +68,7 @@ export function DashboardLayout({
   onExitToPublic,
   children,
 }: DashboardLayoutProps) {
-  const { user, profile, subscription, isAdmin, signOut, resendVerificationEmail } = useAuth();
+  const { user, profile, subscription, isAdmin, verificationBannerNotice, signOut, resendVerificationEmail } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [verifyStatus, setVerifyStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
@@ -319,7 +319,9 @@ export function DashboardLayout({
             <span>
               {verifyNotice
                 ? verifyNotice
-                : 'Your email address is not yet verified. Verify your email to unlock full administrative and account security checks.'}
+                : verificationBannerNotice
+                  ? verificationBannerNotice
+                  : 'Your email address is not yet verified. Verify your email to unlock full administrative and account security checks.'}
             </span>
             <button
               type="button"

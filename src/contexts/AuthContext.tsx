@@ -26,6 +26,7 @@ interface AuthContextValue {
   authReady: boolean;
   isAdmin: boolean;
   authError: string | null;
+  verificationBannerNotice: string | null;
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -62,6 +63,8 @@ function friendlyAuthError(err: unknown): string {
       return 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
     case 'auth/too-many-requests':
       return 'Too many authentication attempts. Please wait a moment and try again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized in Firebase Authentication. Add it under Firebase Console > Authentication > Settings > Authorized domains.';
     default:
       return err instanceof Error ? err.message : 'Authentication error occurred.';
   }
@@ -75,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [serverIsAdmin, setServerIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [verificationBannerNotice, setVerificationBannerNotice] = useState<string | null>(null);
   const lastVerificationSentAtRef = useRef<number>(0);
 
   const fetchProviderHealth = async () => {
@@ -151,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authReady,
     isAdmin,
     authError,
+    verificationBannerNotice,
     clearAuthError: () => setAuthError(null),
     signInWithGoogle: async () => {
       setAuthError(null);
@@ -174,10 +179,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     registerWithEmail: async (name: string, email: string, password: string) => {
       setAuthError(null);
+      setVerificationBannerNotice(null);
       try {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const cleanEmail = email.trim();
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         await updateProfile(cred.user, { displayName: name.trim().slice(0, 120) });
-        await sendEmailVerification(cred.user).catch(() => {});
+        try {
+          await sendEmailVerification(cred.user);
+          lastVerificationSentAtRef.current = Date.now();
+          setVerificationBannerNotice(
+            `Verification email sent to ${cleanEmail}. Please check your inbox and spam folder to verify your account.`,
+          );
+        } catch (verifyErr) {
+          console.warn('Initial verification email could not be sent:', verifyErr);
+          const verifyMsg = friendlyAuthError(verifyErr);
+          setVerificationBannerNotice(
+            `Account created, but the verification email could not be sent automatically (${verifyMsg}). Use "Resend verification email" to try again.`,
+          );
+        }
         await Promise.all([loadProfileAndSub(cred.user), checkServerAdminRole(cred.user)]);
       } catch (err) {
         const msg = friendlyAuthError(err);
@@ -230,6 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null);
       setSubscription(null);
       setServerIsAdmin(false);
+      setVerificationBannerNotice(null);
     },
     refreshUserData: async () => {
       if (auth.currentUser) {
