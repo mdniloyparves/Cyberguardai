@@ -16,6 +16,16 @@ import {
   type AuthenticatedRequest,
 } from './server/auth.ts';
 import {
+  CODIT_AUDIT_CI_PROVIDERS,
+  CODIT_AUDIT_WEBHOOK_EVENT_IDS,
+  CODIT_AUDIT_WEBHOOK_EVENTS,
+  type CoditAuditWebhookEvent,
+} from './shared/coditAudit.ts';
+import {
+  dispatchCoditAuditTestWebhook,
+  verifyCoditAuditPaidTier,
+} from './server/coditAuditWebhooks.ts';
+import {
   buildContactSecurityConfig,
   buildContentAndDedupHashes,
   checkAndRecordEmailRateLimit,
@@ -286,6 +296,16 @@ const airtmValidateLimiter = rateLimit({
   keyGenerator: rateLimitKey,
   validate: { xForwardedForHeader: false, default: true },
   message: { error: 'Too many Airtm validation attempts. Please wait a minute and try again.' },
+});
+
+const coditWebhookTestLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey,
+  validate: { xForwardedForHeader: false, default: true },
+  message: { error: 'Too many webhook test deliveries. Please wait a minute and try again.' },
 });
 
 const promoTtsLimiter = rateLimit({
@@ -2952,6 +2972,73 @@ app.get('/api/admin/agentshield/overview', requireAdminAuth, (_req: Authenticate
     checkedAt: new Date().toISOString(),
   });
 });
+
+// ---------- Codit Audit Webhook Triggers & CI/CD Integration Endpoints ----------
+app.get('/api/codit-audit/webhooks/meta', (_req: Request, res: Response) => {
+  res.type('application/json').json({
+    events: CODIT_AUDIT_WEBHOOK_EVENTS,
+    providers: CODIT_AUDIT_CI_PROVIDERS,
+  });
+});
+
+app.post(
+  '/api/codit-audit/webhooks/test',
+  coditWebhookTestLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const testSchema = z.object({
+        url: z.string().trim().min(1).max(500),
+        webhookName: z.string().trim().min(1).max(100).default('Codit Audit Webhook'),
+        events: z
+          .array(z.enum(CODIT_AUDIT_WEBHOOK_EVENT_IDS as unknown as [CoditAuditWebhookEvent, ...CoditAuditWebhookEvent[]]))
+          .min(1)
+          .max(CODIT_AUDIT_WEBHOOK_EVENT_IDS.length)
+          .default(['audit.completed']),
+        signingSecret: z.string().max(256).optional(),
+      });
+      const parsed = testSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type('application/json').json({
+          ok: false,
+          error: parsed.error.issues[0]?.message || 'Invalid webhook test request.',
+        });
+        return;
+      }
+
+      const authHeader = String(req.headers.authorization || '');
+      const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const tierCheck = await verifyCoditAuditPaidTier({
+        idToken,
+        uid: req.user!.uid,
+        isAdmin: Boolean(req.user?.isAdmin),
+      });
+      if (!tierCheck.ok) {
+        res.status(tierCheck.status).type('application/json').json({
+          ok: false,
+          error: tierCheck.error,
+        });
+        return;
+      }
+
+      const result = await dispatchCoditAuditTestWebhook({
+        url: parsed.data.url,
+        webhookName: parsed.data.webhookName,
+        events: parsed.data.events,
+        planId: tierCheck.planId,
+        signingSecret: parsed.data.signingSecret,
+        actorEmail: req.user!.email,
+      });
+
+      res.status(result.ok ? 200 : 400).type('application/json').json(result);
+    } catch (err) {
+      res.status(500).type('application/json').json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Unable to send test webhook.',
+      });
+    }
+  },
+);
 
 // Explicit JSON 404 for unknown API routes (never return SPA index.html for /api/*)
 app.all('/api/*', (req: RequestWithContext, res: Response) => {

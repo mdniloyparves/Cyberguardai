@@ -8,6 +8,8 @@ import type {
   ProviderHealthStatus,
 } from '../../shared/types';
 import { AdminAgentShieldTab } from '../components/AdminAgentShieldTab';
+import { AdminCloudGuardTab } from '../components/AdminCloudGuardTab';
+import { AdminCoditAuditTab } from '../components/AdminCoditAuditTab';
 import { AdminContactInbox } from '../components/AdminContactInbox';
 import { ModelManagementPanel } from '../components/ModelManagementPanel';
 import { RiskLabel, scanTypeLabel } from '../components/RiskText';
@@ -130,7 +132,7 @@ export function AdminPanelPage({
     }>
   >([]);
   const [tab, setTab] = useState<
-    'payments' | 'inbox' | 'agentshield' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
+    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
   >('payments');
 
   const loadAll = async () => {
@@ -588,6 +590,8 @@ export function AdminPanelPage({
               label: newInboxCount > 0 ? `Inbox (${newInboxCount})` : 'Inbox',
             },
             { id: 'agentshield', label: 'AgentShield AI' },
+            { id: 'codit-audit', label: 'Codit Audit' },
+            { id: 'cloudguard', label: 'CloudGuard AI' },
             { id: 'users', label: 'Users & Plans' },
             { id: 'providers', label: 'Integration Status' },
             { id: 'models', label: 'Model Management' },
@@ -856,6 +860,20 @@ export function AdminPanelPage({
           isAdmin={isAdmin}
           adminEmail={user?.email ?? null}
           getToken={async () => (isAdmin ? getIdToken() : adminPasscodeToken)}
+        />
+      )}
+
+      {tab === 'codit-audit' && (
+        <AdminCoditAuditTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'cloudguard' && (
+        <AdminCloudGuardTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
         />
       )}
 

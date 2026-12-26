@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   BotMessageSquare,
+  Cloud,
+  Code2,
   Cpu,
   FileText,
   FileWarning,
@@ -30,6 +32,8 @@ export type DashboardRoute =
   | 'phishing-detector'
   | 'malware-scanner'
   | 'agentshield'
+  | 'codit-audit'
+  | 'cloudguard-ai'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
@@ -53,6 +57,8 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   'phishing-detector': 'Phishing Detector',
   'malware-scanner': 'Malware Static Analysis',
   agentshield: 'AgentShield AI',
+  'codit-audit': 'Codit Audit',
+  'cloudguard-ai': 'CloudGuard AI',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
@@ -68,7 +74,7 @@ export function DashboardLayout({
   onExitToPublic,
   children,
 }: DashboardLayoutProps) {
-  const { user, profile, subscription, isAdmin, verificationBannerNotice, signOut, resendVerificationEmail } = useAuth();
+  const { user, profile, subscription, isAdmin, firestoreNotice, verificationBannerNotice, retryFirestore, signOut, resendVerificationEmail } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [verifyStatus, setVerifyStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
@@ -111,8 +117,12 @@ export function DashboardLayout({
       items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }],
     },
     {
-      label: 'AI Agent Security',
-      items: [{ id: 'agentshield', label: 'AgentShield AI', icon: Cpu }],
+      label: 'AI Security Suite',
+      items: [
+        { id: 'agentshield', label: 'AgentShield AI', icon: Cpu },
+        { id: 'codit-audit', label: 'Codit Audit', icon: Code2 },
+        { id: 'cloudguard-ai', label: 'CloudGuard AI', icon: Cloud },
+      ],
     },
     {
       label: 'Detection Tools',
@@ -313,6 +323,19 @@ export function DashboardLayout({
             )}
           </div>
         </header>
+
+        {firestoreNotice && (
+          <div className="bg-red-950/45 border-b border-red-800/70 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-red-200 no-print">
+            <span>{firestoreNotice}</span>
+            <button
+              type="button"
+              onClick={() => void retryFirestore()}
+              className="font-semibold underline hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              Retry connection
+            </button>
+          </div>
+        )}
 
         {user && !user.emailVerified && (
           <div className="bg-amber-950/40 border-b border-amber-800/60 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200 no-print">

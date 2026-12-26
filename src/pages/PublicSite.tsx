@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Server, Shield, ShieldCheck } from 'lucide-react';
+import {
+  CLOUDGUARD_META,
+  type CloudGuardBillingCycle,
+  type CloudGuardPlanId,
+} from '../../shared/cloudGuard';
+import { CODIT_AUDIT_META, type CoditAuditPlanId } from '../../shared/coditAudit';
 import {
   CONTACT_EMAIL,
   SUBSCRIPTION_PLANS,
@@ -9,6 +15,8 @@ import {
   type ContactValidationResponse,
   type PlanId,
 } from '../../shared/types';
+import { CloudGuardPlansGrid } from '../components/CloudGuardPlansGrid';
+import { CoditAuditPlansGrid } from '../components/CoditAuditPlansGrid';
 import { FaqSection } from '../components/FaqSection';
 import {
   AmbientGridBackdrop,
@@ -64,11 +72,17 @@ export function HomePage({
   onOpenCheckout,
   onOpenDemo,
   onOpenAgentShield,
+  onOpenCoditAudit,
+  onOpenCloudGuard,
+  onOpenCloudGuardDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: () => void;
   onOpenDemo?: () => void;
   onOpenAgentShield?: () => void;
+  onOpenCoditAudit?: (planId?: CoditAuditPlanId) => void;
+  onOpenCloudGuard?: (planId?: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => void;
+  onOpenCloudGuardDemo?: () => void;
 }) {
   const { user } = useAuth();
 
@@ -262,6 +276,119 @@ export function HomePage({
                 reports and audit logs.
               </p>
             </div>
+          </div>
+        </RevealBlock>
+      </section>
+
+      {/* Codit Audit Product Catalog Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-8 lg:p-10 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <Code2 className="w-6 h-6 text-emerald-400 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-emerald-400 mb-1">
+                    {CODIT_AUDIT_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {CODIT_AUDIT_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-slate-300 mt-1">
+                    {CODIT_AUDIT_META.tagline}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => (onOpenCoditAudit ? onOpenCoditAudit() : onNavigate('product'))}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors cursor-pointer"
+              >
+                <span>View Plans &amp; Subscribe</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('product')}
+                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 rounded-md transition-colors cursor-pointer"
+              >
+                Explore Product Suite
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#16243d]">
+            {CODIT_AUDIT_META.keyFeatures.map((feat) => (
+              <div key={feat} className="flex items-start gap-2 text-xs text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>{feat}</span>
+              </div>
+            ))}
+          </div>
+        </RevealBlock>
+      </section>
+
+      {/* CloudGuard AI Flagship Product Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-gradient-to-br from-[#0a1428]/95 via-[#0a1222]/95 to-[#081a2d]/95 border border-cyan-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <Cloud className="w-6 h-6 text-cyan-400 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-cyan-400 mb-1 uppercase tracking-wider">
+                    Flagship · {CLOUDGUARD_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {CLOUDGUARD_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                    {CLOUDGUARD_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {CLOUDGUARD_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenCloudGuardDemo ? onOpenCloudGuardDemo() : onNavigate('cloudguard-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenCloudGuard ? onOpenCloudGuard() : onNavigate('product'))}
+                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#162846]">
+            {[
+              { icon: Cloud, text: 'Multi-cloud AWS, Azure & GCP coverage' },
+              { icon: Server, text: 'Continuous asset & misconfiguration monitoring' },
+              { icon: AlertTriangle, text: 'Exposed buckets & IAM risk alerts' },
+              { icon: ShieldCheck, text: '1-click AI Terraform & CLI auto-fixes' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
           </div>
         </RevealBlock>
       </section>
@@ -475,10 +602,17 @@ export function FeaturesPage({ onNavigate }: { onNavigate: (route: PublicRoute |
 export function PricingPage({
   onNavigate,
   onOpenCheckout,
+  onOpenCoditAudit,
+  onOpenCloudGuard,
+  onOpenCloudGuardDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: (planId: PlanId) => void;
+  onOpenCoditAudit?: (planId?: CoditAuditPlanId) => void;
+  onOpenCloudGuard?: (planId?: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => void;
+  onOpenCloudGuardDemo?: () => void;
 }) {
+  const [cloudGuardCycle, setCloudGuardCycle] = useState<CloudGuardBillingCycle>('monthly');
   const plans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -551,6 +685,78 @@ export function PricingPage({
             </button>
           </div>
         ))}
+      </div>
+
+      {/* Codit Audit 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="max-w-2xl space-y-3">
+          <p className="text-xs font-mono text-emerald-400">
+            {CODIT_AUDIT_META.category.toUpperCase()}
+          </p>
+          <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+            <Code2 className="w-7 h-7 text-emerald-400 shrink-0" />
+            <span>{CODIT_AUDIT_META.name} Plans</span>
+          </h2>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            {CODIT_AUDIT_META.tagline} Start with a strictly one-time Free Trial (1 audit per user
+            account and email). Paid tiers are verified through Airtm (
+            <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+          </p>
+        </div>
+
+        <CoditAuditPlansGrid
+          onSelectPlan={(planId) => {
+            if (onOpenCoditAudit) {
+              onOpenCoditAudit(planId);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactEnterprise={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* CloudGuard AI 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-cyan-400 uppercase tracking-wider">
+              {CLOUDGUARD_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <Cloud className="w-7 h-7 text-cyan-400 shrink-0" />
+              <span>{CLOUDGUARD_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {CLOUDGUARD_META.tagline}. Switch between Monthly and Yearly (20% off) billing. Free
+              is strictly one trial per user account and email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenCloudGuardDemo ? onOpenCloudGuardDemo() : onNavigate('cloudguard-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Demo Sandbox</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <CloudGuardPlansGrid
+          billingCycle={cloudGuardCycle}
+          onBillingCycleChange={setCloudGuardCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenCloudGuard) {
+              onOpenCloudGuard(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
       </div>
     </div>
   );

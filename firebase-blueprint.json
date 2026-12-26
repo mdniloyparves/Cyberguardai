@@ -536,6 +536,193 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "actorEmail", "eventType", "targetResource", "details", "createdAt"]
+    },
+    "CoditAuditSubscription": {
+      "title": "CoditAuditSubscription",
+      "description": "Codit Audit plan tier, repository/LOC/audit limits, and one-time free trial claim state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["free", "starter", "professional", "enterprise"] },
+        "status": { "type": "string", "enum": ["active", "trial_exhausted", "past_due", "canceled", "refunded"] },
+        "maxRepos": { "type": "number" },
+        "maxLocPerMonth": { "type": "number" },
+        "maxAudits": { "type": "number" },
+        "auditsUsedThisPeriod": { "type": "number" },
+        "freeTrialClaimed": { "type": "boolean" },
+        "freeTrialEmailHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "periodKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "lastPaymentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "planId", "status", "maxRepos", "maxLocPerMonth", "maxAudits", "auditsUsedThisPeriod", "freeTrialClaimed", "periodKey", "createdAt", "updatedAt"]
+    },
+    "CoditAuditTrialClaim": {
+      "title": "CoditAuditTrialClaim",
+      "description": "Immutable per-UID one-time Free Trial claim lock for Codit Audit.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "emailHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "emailHash", "claimedAt"]
+    },
+    "CoditAuditPayment": {
+      "title": "CoditAuditPayment",
+      "description": "Codit Audit Airtm Transaction ID submissions awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["starter", "professional", "enterprise"] },
+        "amountUsd": { "type": "number" },
+        "receiverEmail": { "type": "string", "enum": ["mdniloyparves76@gmail.com"] },
+        "transactionId": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "txHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected", "refunded"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "planId", "amountUsd", "receiverEmail", "transactionId", "txHash", "status", "createdAt", "updatedAt"]
+    },
+    "CoditAuditAuditLog": {
+      "title": "CoditAuditAuditLog",
+      "description": "Immutable audit trail for Codit Audit trial claims, payments, and admin reviews.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "eventType": { "type": "string", "maxLength": 80 },
+        "targetResource": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "eventType", "targetResource", "details", "createdAt"]
+    },
+    "CoditAuditWebhook": {
+      "title": "CoditAuditWebhook",
+      "description": "Owner-isolated outbound HTTPS webhook triggers for Codit Audit (Professional & Enterprise plans only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "events": { "type": "array" },
+        "secretHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "secretLast4": { "type": "string", "minLength": 4, "maxLength": 4 },
+        "enabled": { "type": "boolean" },
+        "lastTestStatus": { "type": "number" },
+        "lastTestOk": { "type": "boolean" },
+        "lastTestMessage": { "type": "string", "maxLength": 300 },
+        "lastTestedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "url", "events", "secretHash", "secretLast4", "enabled", "createdAt", "updatedAt"]
+    },
+    "CoditAuditCiPipeline": {
+      "title": "CoditAuditCiPipeline",
+      "description": "Owner-isolated CI/CD pipeline integration configurations for Codit Audit (Professional & Enterprise plans only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "provider": { "type": "string", "enum": ["github_actions", "gitlab_ci", "jenkins", "bitbucket", "generic"] },
+        "repository": { "type": "string", "minLength": 3, "maxLength": 181 },
+        "branchPattern": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "triggers": { "type": "array" },
+        "failOnSeverity": { "type": "string", "enum": ["critical", "high", "medium", "none"] },
+        "webhookId": { "type": "string", "maxLength": 128 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "provider", "repository", "branchPattern", "triggers", "failOnSeverity", "enabled", "createdAt", "updatedAt"]
+    },
+    "CoditAuditComplianceRule": {
+      "title": "CoditAuditComplianceRule",
+      "description": "Enterprise custom AST query compliance rule owned by a Codit Audit Enterprise subscriber.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ruleCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "framework": { "type": "string", "enum": ["SOC2", "ISO_27001", "HIPAA", "PCI_DSS", "CUSTOM"] },
+        "controlId": { "type": "string", "maxLength": 40 },
+        "language": { "type": "string", "enum": ["typescript", "javascript", "python", "go", "java", "yaml", "any"] },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "astNodeType": { "type": "string" },
+        "astQuery": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "remediation": { "type": "string", "maxLength": 600 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ruleCode", "name", "framework", "controlId", "language", "severity", "astNodeType", "astQuery", "remediation", "enabled", "createdAt", "updatedAt"]
+    },
+    "CloudGuardSubscription": {
+      "title": "CloudGuardSubscription",
+      "description": "CloudGuard AI subscription tier, billing cycle, cloud account/asset limits, and one-time Free Trial flag.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["free", "starter", "professional", "enterprise"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "status": { "type": "string", "enum": ["active", "trial_exhausted", "past_due", "canceled", "refunded"] },
+        "maxCloudAccounts": { "type": "number" },
+        "maxAssets": { "type": "number" },
+        "freeTrialClaimed": { "type": "boolean" },
+        "freeTrialEmailHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "periodKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "lastPaymentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "planId", "billingCycle", "status", "maxCloudAccounts", "maxAssets", "freeTrialClaimed", "periodKey", "createdAt", "updatedAt"]
+    },
+    "CloudGuardPayment": {
+      "title": "CloudGuardPayment",
+      "description": "CloudGuard AI Airtm Transaction ID submissions awaiting administrator verification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["starter", "professional", "enterprise"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "amountUsd": { "type": "number" },
+        "receiverEmail": { "type": "string", "enum": ["mdniloyparves76@gmail.com"] },
+        "transactionId": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "txHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected", "refunded"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "planId", "billingCycle", "amountUsd", "receiverEmail", "transactionId", "txHash", "status", "createdAt", "updatedAt"]
+    },
+    "CloudGuardAuditLog": {
+      "title": "CloudGuardAuditLog",
+      "description": "Immutable audit trail for CloudGuard AI trial claims, payments, and admin reviews.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "eventType": { "type": "string", "maxLength": 80 },
+        "targetResource": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "eventType", "targetResource", "details", "createdAt"]
     }
   },
   "firestore": {
@@ -570,6 +757,21 @@
     "/agent_shield_reports/{reportId}": { "schema": "AgentShieldReport", "description": "Immutable exportable AgentShield posture reports." },
     "/agent_shield_payments/{paymentId}": { "schema": "AgentShieldPayment", "description": "AgentShield Airtm Transaction ID submissions awaiting admin review." },
     "/agent_shield_tx_claims/{txHash}": { "schema": "AirtmTxClaim", "description": "Immutable AgentShield Airtm Transaction ID uniqueness locks." },
-    "/agent_shield_audit_logs/{logId}": { "schema": "AgentShieldAuditLog", "description": "Immutable AgentShield security and billing audit trail." }
+    "/agent_shield_audit_logs/{logId}": { "schema": "AgentShieldAuditLog", "description": "Immutable AgentShield security and billing audit trail." },
+    "/codit_audit_subscriptions/{userId}": { "schema": "CoditAuditSubscription", "description": "Codit Audit plan tier, limits, and one-time free trial status." },
+    "/codit_audit_trial_claims/{userId}": { "schema": "CoditAuditTrialClaim", "description": "Immutable per-UID one-time free trial lock for Codit Audit." },
+    "/codit_audit_email_claims/{emailHash}": { "schema": "CoditAuditTrialClaim", "description": "Immutable per-email SHA-256 one-time free trial lock for Codit Audit." },
+    "/codit_audit_payments/{paymentId}": { "schema": "CoditAuditPayment", "description": "Codit Audit Airtm Transaction ID submissions awaiting admin review." },
+    "/codit_audit_tx_claims/{txHash}": { "schema": "AirtmTxClaim", "description": "Immutable Codit Audit Airtm Transaction ID uniqueness locks." },
+    "/codit_audit_audit_logs/{logId}": { "schema": "CoditAuditAuditLog", "description": "Immutable Codit Audit billing and trial audit trail." },
+    "/codit_audit_webhooks/{webhookId}": { "schema": "CoditAuditWebhook", "description": "HTTPS webhook trigger endpoints for Codit Audit Pro/Enterprise." },
+    "/codit_audit_cicd_pipelines/{pipelineId}": { "schema": "CoditAuditCiPipeline", "description": "CI/CD pipeline integrations for Codit Audit Pro/Enterprise." },
+    "/codit_audit_compliance_rules/{ruleId}": { "schema": "CoditAuditComplianceRule", "description": "Enterprise custom AST query compliance rules for Codit Audit." },
+    "/cloudguard_subscriptions/{userId}": { "schema": "CloudGuardSubscription", "description": "CloudGuard AI plan tier, limits, and one-time Free Trial status." },
+    "/cloudguard_trial_claims/{userId}": { "schema": "CoditAuditTrialClaim", "description": "Immutable per-UID one-time Free Trial lock for CloudGuard AI." },
+    "/cloudguard_email_claims/{emailHash}": { "schema": "CoditAuditTrialClaim", "description": "Immutable per-email SHA-256 one-time Free Trial lock for CloudGuard AI." },
+    "/cloudguard_payments/{paymentId}": { "schema": "CloudGuardPayment", "description": "CloudGuard AI Airtm Transaction ID submissions awaiting admin review." },
+    "/cloudguard_tx_claims/{txHash}": { "schema": "AirtmTxClaim", "description": "Immutable CloudGuard AI Airtm Transaction ID uniqueness locks." },
+    "/cloudguard_audit_logs/{logId}": { "schema": "CloudGuardAuditLog", "description": "Immutable CloudGuard AI billing and trial audit trail." }
   }
 }

@@ -1,8 +1,8 @@
 // server.ts
 import "dotenv/config";
-import crypto10 from "crypto";
-import fs4 from "fs";
-import path5 from "path";
+import crypto11 from "crypto";
+import fs5 from "fs";
+import path6 from "path";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
@@ -918,11 +918,355 @@ async function requireAdminAuth(req, res, next) {
   }
 }
 
+// shared/coditAudit.ts
+var CODIT_AUDIT_WEBHOOK_EVENT_IDS = [
+  "audit.started",
+  "audit.completed",
+  "vulnerability.critical",
+  "vulnerability.high",
+  "secret.detected",
+  "patch.suggested",
+  "compliance.violation"
+];
+var CODIT_AUDIT_WEBHOOK_EVENTS = [
+  {
+    id: "audit.started",
+    label: "Audit Started",
+    description: "Fired when a repository or pull-request audit begins."
+  },
+  {
+    id: "audit.completed",
+    label: "Audit Completed",
+    description: "Fired when an audit finishes with summary counts and report link."
+  },
+  {
+    id: "vulnerability.critical",
+    label: "Critical Vulnerability",
+    description: "Immediate alert when any critical-severity issue is found."
+  },
+  {
+    id: "vulnerability.high",
+    label: "High Vulnerability",
+    description: "Alert when any high-severity OWASP or SAST issue is detected."
+  },
+  {
+    id: "secret.detected",
+    label: "Secret / API Key Leak",
+    description: "Alert when hardcoded credentials, tokens, or private keys appear in diffs."
+  },
+  {
+    id: "patch.suggested",
+    label: "AI Patch Suggested",
+    description: "Fired when an automated secure code remediation patch is ready."
+  },
+  {
+    id: "compliance.violation",
+    label: "Compliance Violation",
+    description: "SOC2, ISO 27001, or HIPAA policy rule violation (Enterprise).",
+    enterpriseOnly: true
+  }
+];
+var CODIT_AUDIT_CI_PROVIDERS = [
+  {
+    id: "github_actions",
+    label: "GitHub Actions",
+    configFile: ".github/workflows/codit-audit.yml",
+    description: "Run automated audits on push or pull requests and post webhook alerts."
+  },
+  {
+    id: "gitlab_ci",
+    label: "GitLab CI/CD",
+    configFile: ".gitlab-ci.yml",
+    description: "Gate merge requests and branches inside GitLab pipelines."
+  },
+  {
+    id: "jenkins",
+    label: "Jenkins Pipeline",
+    configFile: "Jenkinsfile",
+    description: "Trigger signed webhook notifications from declarative Jenkins stages."
+  },
+  {
+    id: "bitbucket",
+    label: "Bitbucket Pipelines",
+    configFile: "bitbucket-pipelines.yml",
+    description: "Add Codit Audit security checks to Bitbucket deployment steps."
+  },
+  {
+    id: "generic",
+    label: "Generic Webhook / cURL",
+    configFile: "codit-audit-trigger.sh",
+    description: "Use any CI runner or scheduler with HMAC-SHA256 webhook verification."
+  }
+];
+function isCoditAuditCiCdEligible(planId, status) {
+  if (status !== "active") return false;
+  return planId === "professional" || planId === "enterprise";
+}
+function isDisallowedWebhookHost(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+  if (host === "localhost" || host === "metadata.google.internal" || host === "metadata" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) {
+    return true;
+  }
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+  }
+  if (host === "::" || host === "::1" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
+    return true;
+  }
+  return false;
+}
+function validateWebhookEndpointUrl(rawUrl) {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { ok: false, error: "Webhook endpoint URL is required." };
+  }
+  if (trimmed.length > 500) {
+    return { ok: false, error: "Webhook URL must be 500 characters or fewer." };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "Enter a valid absolute HTTPS URL (e.g. https://hooks.example.com/codit)." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Webhook endpoints must use HTTPS for encrypted payload delivery." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Webhook URLs must not include embedded usernames or passwords." };
+  }
+  if (isDisallowedWebhookHost(parsed.hostname)) {
+    return {
+      ok: false,
+      error: "Webhook URLs must point to a public internet host (localhost and private/internal addresses are blocked)."
+    };
+  }
+  return { ok: true, normalized: parsed.toString() };
+}
+
+// server/coditAuditWebhooks.ts
+import crypto4 from "node:crypto";
+import dns from "node:dns/promises";
+import fs2 from "node:fs";
+import net from "node:net";
+import path2 from "node:path";
+function isPrivateOrReservedIp(ip) {
+  const version = net.isIP(ip);
+  if (version === 4) {
+    const parts = ip.split(".").map((p) => Number.parseInt(p, 10));
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (version === 6) {
+    const lower = ip.toLowerCase();
+    if (lower === "::" || lower === "::1") return true;
+    if (lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")) return true;
+    if (lower.startsWith("::ffff:")) {
+      const mapped = lower.slice(7);
+      if (net.isIP(mapped) === 4) return isPrivateOrReservedIp(mapped);
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+async function assertSafeWebhookTarget(rawUrl) {
+  const staticCheck = validateWebhookEndpointUrl(rawUrl);
+  if (!staticCheck.ok || !staticCheck.normalized) {
+    return { ok: false, error: staticCheck.error || "Invalid webhook URL." };
+  }
+  const parsed = new URL(staticCheck.normalized);
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  if (net.isIP(hostname) !== 0) {
+    if (isPrivateOrReservedIp(hostname)) {
+      return { ok: false, error: "Private, loopback, or reserved IP webhook targets are blocked." };
+    }
+    return { ok: true, url: staticCheck.normalized, hostname };
+  }
+  try {
+    const records = await dns.lookup(hostname, { all: true, verbatim: true });
+    if (!records || records.length === 0) {
+      return { ok: false, error: `Could not resolve webhook host "${hostname}".` };
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        return {
+          ok: false,
+          error: `Webhook host "${hostname}" resolves to a private or reserved IP address and is blocked.`
+        };
+      }
+    }
+  } catch {
+    return { ok: false, error: `DNS lookup failed for webhook host "${hostname}".` };
+  }
+  return { ok: true, url: staticCheck.normalized, hostname };
+}
+function getFirestoreRestBase() {
+  try {
+    const cfgPath = path2.resolve(process.cwd(), "firebase-applet-config.json");
+    if (!fs2.existsSync(cfgPath)) return null;
+    const raw = JSON.parse(fs2.readFileSync(cfgPath, "utf8"));
+    const projectId = (raw.projectId || "").trim();
+    const databaseId = (raw.firestoreDatabaseId || "(default)").trim();
+    if (!projectId) return null;
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents`;
+  } catch {
+    return null;
+  }
+}
+async function verifyCoditAuditPaidTier(params) {
+  if (params.isAdmin) {
+    return { ok: true, planId: "enterprise" };
+  }
+  const baseUrl = getFirestoreRestBase();
+  if (!baseUrl) {
+    return {
+      ok: false,
+      status: 503,
+      error: "Firebase project configuration unavailable on the server. Cannot verify subscription tier."
+    };
+  }
+  try {
+    const res = await fetch(
+      `${baseUrl}/codit_audit_subscriptions/${encodeURIComponent(params.uid)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${params.idToken}` },
+        signal: AbortSignal.timeout(5e3)
+      }
+    );
+    if (res.status === 404) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Webhook triggers and CI/CD integrations require an active Professional or Enterprise Codit Audit plan."
+      };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status === 403 ? 403 : 503,
+        error: "Unable to verify your Codit Audit subscription status from the database. Ensure Firestore is enabled and reachable."
+      };
+    }
+    const doc = await res.json();
+    const planId = doc.fields?.planId?.stringValue || "free";
+    const status = doc.fields?.status?.stringValue || "";
+    if (!isCoditAuditCiCdEligible(planId, status)) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Webhook triggers and CI/CD integrations are available only on active Professional ($49/mo) and Enterprise ($149/mo) plans."
+      };
+    }
+    return { ok: true, planId };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Could not reach Firestore to verify your Codit Audit plan. Please retry shortly."
+    };
+  }
+}
+async function dispatchCoditAuditTestWebhook(params) {
+  const deliveryId = `evt_test_${crypto4.randomBytes(8).toString("hex")}`;
+  const target = await assertSafeWebhookTarget(params.url);
+  if (!target.ok) {
+    return {
+      ok: false,
+      deliveryId,
+      statusCode: null,
+      latencyMs: 0,
+      message: target.error
+    };
+  }
+  const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+  const payload = JSON.stringify({
+    id: deliveryId,
+    event: "codit_audit.webhook.test",
+    product: "Codit Audit",
+    plan: params.planId,
+    webhookName: params.webhookName.slice(0, 100),
+    subscribedEvents: params.events,
+    triggeredBy: params.actorEmail,
+    timestamp,
+    sampleFinding: {
+      severity: "high",
+      category: "OWASP-A03",
+      title: "Test notification \u2014 parameterized query check verified",
+      repository: "example-org/sample-service"
+    }
+  });
+  const hmacKey = params.signingSecret && params.signingSecret.trim().length >= 8 ? params.signingSecret.trim() : crypto4.randomBytes(32).toString("hex");
+  const signature = crypto4.createHmac("sha256", hmacKey).update(payload).digest("hex");
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(target.url, {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent": "CoditAudit-Webhook/1.0",
+        "X-CoditAudit-Event": "codit_audit.webhook.test",
+        "X-CoditAudit-Delivery": deliveryId,
+        "X-CoditAudit-Timestamp": timestamp,
+        "X-CoditAudit-Signature-256": `sha256=${signature}`
+      },
+      body: payload,
+      signal: AbortSignal.timeout(6e3)
+    });
+    const latencyMs = Date.now() - startedAt;
+    if (res.status >= 300 && res.status < 400) {
+      return {
+        ok: false,
+        deliveryId,
+        statusCode: res.status,
+        latencyMs,
+        message: `Endpoint returned a redirect (HTTP ${res.status}). Redirects are not followed for webhook deliveries\u2014use the final HTTPS URL.`
+      };
+    }
+    const ok = res.status >= 200 && res.status < 300;
+    return {
+      ok,
+      deliveryId,
+      statusCode: res.status,
+      latencyMs,
+      message: ok ? `Test webhook delivered successfully (HTTP ${res.status} in ${latencyMs}ms).` : `Endpoint responded with HTTP ${res.status} (${res.statusText || "non-2xx"}) in ${latencyMs}ms.`
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    const msg = err instanceof Error && err.name === "TimeoutError" ? "Webhook delivery timed out after 6 seconds." : "Unable to connect to the webhook endpoint from the server.";
+    return {
+      ok: false,
+      deliveryId,
+      statusCode: null,
+      latencyMs,
+      message: msg
+    };
+  }
+}
+
 // server/contactSecurity.ts
-import crypto4 from "crypto";
-import dns from "node:dns";
+import crypto5 from "crypto";
+import dns2 from "node:dns";
 import https from "node:https";
-import net from "net";
+import net2 from "net";
 import { z } from "zod";
 
 // shared/types.ts
@@ -1021,7 +1365,7 @@ var SUBSCRIPTION_PLANS = {
 };
 
 // server/contactSecurity.ts
-var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto4.randomBytes(32).toString("hex");
+var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto5.randomBytes(32).toString("hex");
 var CHALLENGE_TTL_MS = 2 * 60 * 60 * 1e3;
 var MIN_HUMAN_SUBMIT_MS = 2500;
 var RECEIPT_TTL_MS = 10 * 60 * 1e3;
@@ -1056,10 +1400,10 @@ function pruneReceipts(now) {
   }
 }
 function signPayload(payloadB64) {
-  return crypto4.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
+  return crypto5.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
 }
 function sha256Hex(input) {
-  return crypto4.createHash("sha256").update(input, "utf8").digest("hex");
+  return crypto5.createHash("sha256").update(input, "utf8").digest("hex");
 }
 function getContactEnvConfig() {
   const turnstileSiteKey = (process.env.VITE_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || "").trim();
@@ -1157,8 +1501,8 @@ function extractEmbeddedIpv4FromIpv6(ip) {
 function isBlockedIpAddress(rawIp) {
   const host = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   if (!host) return true;
-  const canonicalV4 = net.isIP(host) === 4 ? host : parseNonCanonicalIpv4(host);
-  if (canonicalV4 && net.isIP(canonicalV4) === 4) {
+  const canonicalV4 = net2.isIP(host) === 4 ? host : parseNonCanonicalIpv4(host);
+  if (canonicalV4 && net2.isIP(canonicalV4) === 4) {
     const parts = canonicalV4.split(".").map(Number);
     if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
     if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
@@ -1172,7 +1516,7 @@ function isBlockedIpAddress(rawIp) {
     if (parts[0] >= 224) return true;
     return false;
   }
-  if (net.isIP(host) === 6) {
+  if (net2.isIP(host) === 6) {
     if (host === "::" || host === "::1") return true;
     if (host.startsWith("fc") || host.startsWith("fd")) return true;
     if (/^fe[89ab][0-9a-f]?:/.test(host)) return true;
@@ -1193,7 +1537,7 @@ function isPrivateOrBlockedHost(hostname) {
   if (host === "localhost" || host === "metadata" || host === "metadata.google.internal" || host === "metadata.goog" || host === "instance-data" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".invalid")) {
     return true;
   }
-  if (net.isIP(host) !== 0) {
+  if (net2.isIP(host) !== 0) {
     return isBlockedIpAddress(host);
   }
   const nonCanonical = parseNonCanonicalIpv4(host);
@@ -1214,13 +1558,13 @@ function isValidSafeWebhookUrl(raw) {
     return false;
   }
 }
-async function validateWebhookDestinationWithDns(raw, lookupFn = dns.promises.lookup) {
+async function validateWebhookDestinationWithDns(raw, lookupFn = dns2.promises.lookup) {
   if (!isValidSafeWebhookUrl(raw)) {
     return { ok: false, reason: "Webhook URL failed HTTPS/host safety validation." };
   }
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const ipVer = net.isIP(host);
+  const ipVer = net2.isIP(host);
   if (ipVer === 4 || ipVer === 6) {
     if (isBlockedIpAddress(host)) {
       return { ok: false, reason: "Webhook IP address is blocked." };
@@ -1296,7 +1640,7 @@ function issueContactChallengeToken() {
     JSON.stringify({
       typ: "contact_challenge",
       iat: Date.now(),
-      nonce: crypto4.randomBytes(16).toString("hex")
+      nonce: crypto5.randomBytes(16).toString("hex")
     }),
     "utf8"
   ).toString("base64url");
@@ -1530,8 +1874,8 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
     if (!jwk || !jwk.n || !jwk.e) {
       return { ok: false, error: "App Check signing key not recognized." };
     }
-    const pubKey = crypto4.createPublicKey({ key: jwk, format: "jwk" });
-    const verifier = crypto4.createVerify("RSA-SHA256");
+    const pubKey = crypto5.createPublicKey({ key: jwk, format: "jwk" });
+    const verifier = crypto5.createVerify("RSA-SHA256");
     verifier.update(`${headerB64}.${payloadB64}`);
     verifier.end();
     if (!verifier.verify(pubKey, Buffer.from(sigB64, "base64url"))) {
@@ -1555,12 +1899,12 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
   }
 }
 function generateInquiryId() {
-  return `inq_${crypto4.randomBytes(12).toString("hex")}`;
+  return `inq_${crypto5.randomBytes(12).toString("hex")}`;
 }
 function issueSubmissionReceipt(params) {
   const now = Date.now();
   pruneReceipts(now);
-  const receiptId = crypto4.randomBytes(18).toString("base64url");
+  const receiptId = crypto5.randomBytes(18).toString("base64url");
   const receipt = {
     ...params,
     expiresAt: now + RECEIPT_TTL_MS,
@@ -2309,7 +2653,7 @@ var mlServiceClient = {
 };
 
 // server/manifestValidator.ts
-import path2 from "node:path";
+import path3 from "node:path";
 import { readFileSync } from "node:fs";
 var ALLOWED_ADAPTER_TYPES = /* @__PURE__ */ new Set([
   "deepfakebench_xception",
@@ -2327,7 +2671,7 @@ var MODEL_ID_RE = /^[a-zA-Z0-9._-]+$/;
 var SHA256_HEX_RE = /^[a-f0-9]{64}$/;
 function getExampleManifestTemplate() {
   try {
-    const filePath = path2.resolve(process.cwd(), "ml-service", "model-registry.example.json");
+    const filePath = path3.resolve(process.cwd(), "ml-service", "model-registry.example.json");
     return readFileSync(filePath, "utf-8");
   } catch {
     return JSON.stringify(
@@ -2432,7 +2776,7 @@ function validateModelRegistryManifest(data, options = {}) {
     } else {
       ckptClean = ckptRaw.trim();
       if (ckptClean) {
-        const ext = path2.extname(ckptClean).toLowerCase();
+        const ext = path3.extname(ckptClean).toLowerCase();
         if (UNSAFE_EXTENSIONS.has(ext)) {
           pushIssue(
             "error",
@@ -2723,11 +3067,11 @@ function buildForensicReadinessReport(params) {
 }
 
 // server/providers.ts
-import fs2 from "fs";
-import path3 from "path";
+import fs3 from "fs";
+import path4 from "path";
 
 // server/billing.ts
-import crypto5 from "crypto";
+import crypto6 from "crypto";
 
 // shared/scanQuotaPolicy.ts
 var PERIOD_KEY_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
@@ -2921,7 +3265,7 @@ var processedEventIds = /* @__PURE__ */ new Map();
 var processedTransactionIds = /* @__PURE__ */ new Map();
 var notifiedAirtmTxHashes = /* @__PURE__ */ new Map();
 var billingEventLog = [];
-var ephemeralSigningKey = crypto5.randomBytes(32);
+var ephemeralSigningKey = crypto6.randomBytes(32);
 function getWebhookSecret() {
   const raw = (process.env.PAYMENT_PROVIDER_WEBHOOK_SECRET || "").trim();
   if (!raw || raw.length < MIN_SECRET_LENGTH || raw.startsWith("REPLACE_")) {
@@ -2935,7 +3279,7 @@ function isBillingWebhookConfigured() {
 function getReceiptSigningKey() {
   const secret = getWebhookSecret();
   if (secret) {
-    return crypto5.createHash("sha256").update(`receipt:${secret}`).digest();
+    return crypto6.createHash("sha256").update(`receipt:${secret}`).digest();
   }
   return ephemeralSigningKey;
 }
@@ -2985,10 +3329,10 @@ function verifyWebhookSignature(rawBody, signatureHeader, nowMs = Date.now()) {
     return { ok: false, status: 401, error: "Webhook signature timestamp outside replay window." };
   }
   const expectedPayload = Buffer.concat([Buffer.from(`${timestampSec}.`, "utf8"), rawBody]);
-  const expectedHex = crypto5.createHmac("sha256", secret).update(expectedPayload).digest("hex");
+  const expectedHex = crypto6.createHmac("sha256", secret).update(expectedPayload).digest("hex");
   const expectedBuf = Buffer.from(expectedHex, "hex");
   const providedBuf = Buffer.from(sigHex.toLowerCase(), "hex");
-  if (expectedBuf.length !== providedBuf.length || !crypto5.timingSafeEqual(expectedBuf, providedBuf)) {
+  if (expectedBuf.length !== providedBuf.length || !crypto6.timingSafeEqual(expectedBuf, providedBuf)) {
     return { ok: false, status: 401, error: "Invalid webhook signature." };
   }
   return { ok: true, status: 200, timestamp: timestampSec };
@@ -3066,7 +3410,7 @@ function parseBillingWebhookPayload(raw) {
   };
 }
 function issueSignedBillingReceipt(params) {
-  const receiptId = `rcpt_${crypto5.randomBytes(12).toString("hex")}`;
+  const receiptId = `rcpt_${crypto6.randomBytes(12).toString("hex")}`;
   const issuedAt = (/* @__PURE__ */ new Date()).toISOString();
   const canonical = JSON.stringify({
     receiptId,
@@ -3081,7 +3425,7 @@ function issueSignedBillingReceipt(params) {
     cancelAtPeriodEnd: params.cancelAtPeriodEnd,
     issuedAt
   });
-  const signature = crypto5.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
+  const signature = crypto6.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
   return {
     receiptId,
     ...params,
@@ -3094,7 +3438,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   pruneProcessedMap(processedEventIds, nowMs);
   if (processedEventIds.has(payload.id)) {
     const rec = {
-      id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -3116,7 +3460,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const existingEventId = processedTransactionIds.get(payload.transactionId.toLowerCase());
     if (existingEventId) {
       recordBillingEvent({
-        id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3138,7 +3482,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const targetPlan = payload.planId;
     if (!targetPlan || targetPlan !== "pro" && targetPlan !== "business") {
       recordBillingEvent({
-        id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3158,7 +3502,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     if (payload.amountUsd === void 0 || !isExpectedPlanAmountUsd(targetPlan, payload.amountUsd)) {
       const expected = SUBSCRIPTION_PLANS[targetPlan].monthlyPriceUsd;
       recordBillingEvent({
-        id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3186,7 +3530,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   });
   if (!transition.ok) {
     recordBillingEvent({
-      id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -3208,7 +3552,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     processedTransactionIds.set(payload.transactionId.toLowerCase(), payload.id);
   }
   const record = {
-    id: `evt_${crypto5.randomBytes(8).toString("hex")}`,
+    id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
     eventId: payload.id,
     eventType: payload.type,
     uid: payload.uid,
@@ -3437,7 +3781,7 @@ function sweepBillingState(nowMs = Date.now()) {
 }
 
 // server/threatIntel.ts
-import crypto6 from "crypto";
+import crypto7 from "crypto";
 var FETCH_TIMEOUT_MS = 6e3;
 var MAX_CACHE_ENTRIES = 500;
 var HIT_TTL_MS = 15 * 60 * 1e3;
@@ -3448,7 +3792,7 @@ function readEnvKey(name) {
   if (!val || val.startsWith("MY_") || val.startsWith("REPLACE_")) return "";
   return val;
 }
-function isPrivateOrReservedIp(ip) {
+function isPrivateOrReservedIp2(ip) {
   const trimmed = ip.trim().toLowerCase();
   if (!trimmed) return true;
   if (trimmed === "localhost" || trimmed === "::1" || trimmed === "0:0:0:0:0:0:0:1") return true;
@@ -3475,7 +3819,7 @@ function isSafePublicHttpsUrl(raw) {
     if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
       return false;
     }
-    if (isPrivateOrReservedIp(host)) return false;
+    if (isPrivateOrReservedIp2(host)) return false;
     return true;
   } catch {
     return false;
@@ -3490,7 +3834,7 @@ function classifyThreatIndicator(raw) {
     return { normalized: input.toLowerCase(), indicatorType: "hash" };
   }
   if (/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(input)) {
-    if (isPrivateOrReservedIp(input)) {
+    if (isPrivateOrReservedIp2(input)) {
       return {
         normalized: input,
         indicatorType: "invalid",
@@ -3502,7 +3846,7 @@ function classifyThreatIndicator(raw) {
   if (/^https?:\/\//i.test(input)) {
     try {
       const parsed = new URL(input);
-      if (isPrivateOrReservedIp(parsed.hostname) || parsed.hostname.endsWith(".local") || parsed.hostname.endsWith(".invalid")) {
+      if (isPrivateOrReservedIp2(parsed.hostname) || parsed.hostname.endsWith(".local") || parsed.hostname.endsWith(".invalid")) {
         return {
           normalized: input,
           indicatorType: "invalid",
@@ -3886,7 +4230,7 @@ async function lookupThreatIndicator(rawIndicator) {
       ]
     };
   }
-  const cacheKey = crypto6.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
+  const cacheKey = crypto7.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
   const nowMs = Date.now();
   pruneCache(nowMs);
   const cached = lookupCache.get(cacheKey);
@@ -3962,9 +4306,9 @@ function sweepThreatIntelCache(nowMs = Date.now()) {
 function isFirebaseConfigPresent() {
   if ((process.env.FIREBASE_PROJECT_ID || "").trim()) return true;
   try {
-    const configPath = path3.resolve(process.cwd(), "firebase-applet-config.json");
-    if (!fs2.existsSync(configPath)) return false;
-    const parsed = JSON.parse(fs2.readFileSync(configPath, "utf-8"));
+    const configPath = path4.resolve(process.cwd(), "firebase-applet-config.json");
+    if (!fs3.existsSync(configPath)) return false;
+    const parsed = JSON.parse(fs3.readFileSync(configPath, "utf-8"));
     return Boolean(parsed.projectId && parsed.projectId.trim().length > 0);
   } catch {
     return false;
@@ -4174,7 +4518,7 @@ function getAdminIntegrationStatuses() {
 }
 
 // server/fileSecurity.ts
-import crypto7 from "crypto";
+import crypto8 from "crypto";
 var AI_SOFTWARE_PATTERNS = [
   { label: "C2PA / Content Credentials", pattern: /c2pa|jumb|contentcredentials/i },
   { label: "Adobe Firefly / Photoshop", pattern: /adobe\s*(firefly|photoshop)|photoshop\s*generative/i },
@@ -4201,9 +4545,9 @@ function sanitizeUploadedFileName(rawName) {
 }
 function computeFileHashes(buffer) {
   return {
-    sha256: crypto7.createHash("sha256").update(buffer).digest("hex"),
-    sha1: crypto7.createHash("sha1").update(buffer).digest("hex"),
-    md5: crypto7.createHash("md5").update(buffer).digest("hex")
+    sha256: crypto8.createHash("sha256").update(buffer).digest("hex"),
+    sha1: crypto8.createHash("sha1").update(buffer).digest("hex"),
+    md5: crypto8.createHash("md5").update(buffer).digest("hex")
   };
 }
 function computeShannonEntropy(buffer) {
@@ -4769,8 +5113,8 @@ function sweepScanQuotaState(now = Date.now()) {
 }
 
 // server/observability.ts
-import crypto8 from "node:crypto";
-import net2 from "node:net";
+import crypto9 from "node:crypto";
+import net3 from "node:net";
 var LOG_LEVEL_RANK = {
   debug: 10,
   info: 20,
@@ -4849,7 +5193,7 @@ function getSafeClientIp(req) {
     const cfIp = req.headers["cf-connecting-ip"];
     if (typeof cfIp === "string") {
       const candidate = cfIp.trim();
-      if (net2.isIP(candidate)) return candidate;
+      if (net3.isIP(candidate)) return candidate;
     }
   }
   const fallback = (req.ip || req.socket?.remoteAddress || "unknown").trim();
@@ -4925,7 +5269,7 @@ function captureServerError(params) {
     return existing;
   }
   const record = {
-    id: `err_${crypto8.randomBytes(6).toString("hex")}`,
+    id: `err_${crypto9.randomBytes(6).toString("hex")}`,
     requestId: params.requestId,
     method: params.method.toUpperCase(),
     route: safeRoute,
@@ -4982,7 +5326,7 @@ var VALID_REQ_ID = /^[a-zA-Z0-9._-]{4,64}$/;
 function createRequestContextAndLogger() {
   return (req, res, next) => {
     const incomingId = typeof req.headers["x-request-id"] === "string" ? req.headers["x-request-id"].trim() : typeof req.headers["cf-ray"] === "string" ? req.headers["cf-ray"].trim() : "";
-    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto8.randomBytes(8).toString("hex");
+    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto9.randomBytes(8).toString("hex");
     req.requestId = requestId;
     res.setHeader("X-Request-Id", requestId);
     if (!req.originalUrl.startsWith("/api")) {
@@ -5680,13 +6024,13 @@ function computeAgentRiskScore(params) {
 }
 
 // server/agentShield.ts
-import crypto9 from "node:crypto";
-import fs3 from "node:fs";
-import path4 from "node:path";
+import crypto10 from "node:crypto";
+import fs4 from "node:fs";
+import path5 from "node:path";
 var MAX_SCAN_BURST_PER_MIN = 15;
 var MAX_NOTIFY_DEDUP = 5e3;
 var RECEIPT_TTL_MS2 = 10 * 60 * 1e3;
-var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto9.randomBytes(32).toString("hex");
+var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto10.randomBytes(32).toString("hex");
 var scanRateBuckets = /* @__PURE__ */ new Map();
 var notifiedAgentPaymentHashes = /* @__PURE__ */ new Map();
 var consumedBillingReceiptNonces = /* @__PURE__ */ new Map();
@@ -6099,7 +6443,7 @@ ${responseInput}`) : { findings: [], score: 0 };
     if (dataLeakageDetected) summaryParts.push("Sensitive data/credential patterns detected and redacted.");
   }
   return {
-    scanId: `as_${crypto9.randomBytes(8).toString("hex")}`,
+    scanId: `as_${crypto10.randomBytes(8).toString("hex")}`,
     agentId: params.agentId ?? null,
     agentName: (params.agentName || "Unregistered / Ad-Hoc Test").slice(0, AGENT_SHIELD_LIMITS.NAME_MAX),
     category: params.category,
@@ -6157,11 +6501,11 @@ function buildDeterministicRecommendations(params) {
     disclaimer: AGENT_SHIELD_DISCLAIMER
   };
 }
-function getFirestoreRestBase() {
+function getFirestoreRestBase2() {
   try {
-    const cfgPath = path4.resolve(process.cwd(), "firebase-applet-config.json");
-    if (!fs3.existsSync(cfgPath)) return null;
-    const raw = JSON.parse(fs3.readFileSync(cfgPath, "utf8"));
+    const cfgPath = path5.resolve(process.cwd(), "firebase-applet-config.json");
+    if (!fs4.existsSync(cfgPath)) return null;
+    const raw = JSON.parse(fs4.readFileSync(cfgPath, "utf8"));
     const projectId = (raw.projectId || "").trim();
     const databaseId = (raw.firestoreDatabaseId || "(default)").trim();
     if (!projectId) return null;
@@ -6189,7 +6533,7 @@ function parseFsInt(fields, key) {
   return 0;
 }
 async function fetchVerifiedAgentShieldSub(idToken, uid) {
-  const rest = getFirestoreRestBase();
+  const rest = getFirestoreRestBase2();
   if (!rest) {
     return { ok: false, status: 503, error: "Database configuration unavailable. Failing closed." };
   }
@@ -6256,7 +6600,7 @@ async function fetchVerifiedAgentShieldSub(idToken, uid) {
   }
 }
 async function fetchVerifiedAgentCount(idToken, uid) {
-  const rest = getFirestoreRestBase();
+  const rest = getFirestoreRestBase2();
   if (!rest) {
     return { ok: false, status: 503, error: "Database configuration unavailable. Failing closed." };
   }
@@ -6302,7 +6646,7 @@ async function fetchVerifiedAgentCount(idToken, uid) {
   }
 }
 async function verifyAgentShieldPaymentInFirestore(params) {
-  const rest = getFirestoreRestBase();
+  const rest = getFirestoreRestBase2();
   if (!rest) {
     return { ok: false, status: 503, error: "Database configuration unavailable." };
   }
@@ -6351,12 +6695,12 @@ function issueAgentShieldBillingReceipt(params) {
       planId: params.planId,
       txHash: params.txHash,
       notes: params.notes.slice(0, 400),
-      nonce: crypto9.randomBytes(16).toString("hex"),
+      nonce: crypto10.randomBytes(16).toString("hex"),
       exp: nowMs + RECEIPT_TTL_MS2
     }),
     "utf8"
   ).toString("base64url");
-  const sig = crypto9.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
+  const sig = crypto10.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 function verifyAndConsumeAgentShieldBillingReceipt(params) {
@@ -6366,7 +6710,7 @@ function verifyAndConsumeAgentShieldBillingReceipt(params) {
     return { ok: false, status: 400, error: "Invalid billing notification receipt." };
   }
   const [payloadB64, sigB64] = parts;
-  const expectedSig = crypto9.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
+  const expectedSig = crypto10.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
   if (!safeEqualStrings(sigB64, expectedSig)) {
     return { ok: false, status: 403, error: "Billing receipt signature verification failed." };
   }
@@ -6749,6 +7093,15 @@ var airtmValidateLimiter = rateLimit({
   validate: { xForwardedForHeader: false, default: true },
   message: { error: "Too many Airtm validation attempts. Please wait a minute and try again." }
 });
+var coditWebhookTestLimiter = rateLimit({
+  windowMs: 60 * 1e3,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey,
+  validate: { xForwardedForHeader: false, default: true },
+  message: { error: "Too many webhook test deliveries. Please wait a minute and try again." }
+});
 var promoTtsLimiter = rateLimit({
   windowMs: 60 * 1e3,
   max: 9,
@@ -6873,7 +7226,7 @@ app.get("/api/health/live", (_req, res) => {
 });
 app.get("/api/health/ready", (_req, res) => {
   const jobs2 = getBackgroundJobStatuses();
-  const firebaseConfigPresent = fs4.existsSync(path5.resolve(process.cwd(), "firebase-applet-config.json"));
+  const firebaseConfigPresent = fs5.existsSync(path6.resolve(process.cwd(), "firebase-applet-config.json"));
   const ready = firebaseConfigPresent || Boolean((process.env.FIREBASE_PROJECT_ID || "").trim());
   res.status(ready ? 200 : 503).json({
     ok: ready,
@@ -7311,8 +7664,8 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto10.createHash("sha256").update(file.buffer).digest("hex");
-    const safeFileName = path5.basename(file.originalname || "uploaded-image").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
+    const sha256 = crypto11.createHash("sha256").update(file.buffer).digest("hex");
+    const safeFileName = path6.basename(file.originalname || "uploaded-image").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const detector = getImageDetectorAdapter();
     const detectorResult = await detector.analyzeImage({
       buffer: file.buffer,
@@ -7420,8 +7773,8 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto10.createHash("sha256").update(file.buffer).digest("hex");
-    const safeFileName = path5.basename(file.originalname || "uploaded-video").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
+    const sha256 = crypto11.createHash("sha256").update(file.buffer).digest("hex");
+    const safeFileName = path6.basename(file.originalname || "uploaded-video").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const videoForensics = extractVideoForensicSummary(file.buffer);
     const detector = getVideoDetectorAdapter();
     const detectorResult = await detector.analyzeVideo({
@@ -7968,7 +8321,7 @@ app.post(
       const payment = getPaymentProviderAdapter();
       const plan = SUBSCRIPTION_PLANS[parsed.data.planId];
       const normalizedTxId = parsed.data.transactionId.trim();
-      const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+      const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
       res.status(200).type("application/json").json({
         valid: true,
         planId: plan.id,
@@ -8030,7 +8383,7 @@ app.post(
       }
       const payment = getPaymentProviderAdapter();
       const normalizedTxId = parsed.data.transactionId.trim();
-      const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+      const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
       const notifyResult = await dispatchAirtmPaymentNotificationEmail({
         txHash,
         userUid: req.user.uid,
@@ -8061,7 +8414,7 @@ function getFirebaseProjectNumber() {
   const envNum = (process.env.FIREBASE_PROJECT_NUMBER || "").trim();
   if (envNum) return envNum;
   try {
-    const raw = fs4.readFileSync(path5.resolve(process.cwd(), "firebase-applet-config.json"), "utf-8");
+    const raw = fs5.readFileSync(path6.resolve(process.cwd(), "firebase-applet-config.json"), "utf-8");
     const parsed = JSON.parse(raw);
     return (parsed.messagingSenderId || "").trim();
   } catch {
@@ -8871,7 +9224,7 @@ app.post(
     const payment = getPaymentProviderAdapter();
     const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const safeNotes = (parsed.data.notes || "").slice(0, 400);
     const notificationReceipt = issueAgentShieldBillingReceipt({
       uid: req.user.uid,
@@ -8925,7 +9278,7 @@ app.post(
       return;
     }
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto10.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const receiptCheck = verifyAndConsumeAgentShieldBillingReceipt({
       receipt: parsed.data.notificationReceipt,
       uid: req.user.uid,
@@ -9013,6 +9366,63 @@ app.get("/api/admin/agentshield/overview", requireAdminAuth, (_req, res) => {
     checkedAt: (/* @__PURE__ */ new Date()).toISOString()
   });
 });
+app.get("/api/codit-audit/webhooks/meta", (_req, res) => {
+  res.type("application/json").json({
+    events: CODIT_AUDIT_WEBHOOK_EVENTS,
+    providers: CODIT_AUDIT_CI_PROVIDERS
+  });
+});
+app.post(
+  "/api/codit-audit/webhooks/test",
+  coditWebhookTestLimiter,
+  requireAuth,
+  async (req, res) => {
+    try {
+      const testSchema = z2.object({
+        url: z2.string().trim().min(1).max(500),
+        webhookName: z2.string().trim().min(1).max(100).default("Codit Audit Webhook"),
+        events: z2.array(z2.enum(CODIT_AUDIT_WEBHOOK_EVENT_IDS)).min(1).max(CODIT_AUDIT_WEBHOOK_EVENT_IDS.length).default(["audit.completed"]),
+        signingSecret: z2.string().max(256).optional()
+      });
+      const parsed = testSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type("application/json").json({
+          ok: false,
+          error: parsed.error.issues[0]?.message || "Invalid webhook test request."
+        });
+        return;
+      }
+      const authHeader = String(req.headers.authorization || "");
+      const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      const tierCheck = await verifyCoditAuditPaidTier({
+        idToken,
+        uid: req.user.uid,
+        isAdmin: Boolean(req.user?.isAdmin)
+      });
+      if (!tierCheck.ok) {
+        res.status(tierCheck.status).type("application/json").json({
+          ok: false,
+          error: tierCheck.error
+        });
+        return;
+      }
+      const result = await dispatchCoditAuditTestWebhook({
+        url: parsed.data.url,
+        webhookName: parsed.data.webhookName,
+        events: parsed.data.events,
+        planId: tierCheck.planId,
+        signingSecret: parsed.data.signingSecret,
+        actorEmail: req.user.email
+      });
+      res.status(result.ok ? 200 : 400).type("application/json").json(result);
+    } catch (err) {
+      res.status(500).type("application/json").json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Unable to send test webhook."
+      });
+    }
+  }
+);
 app.all("/api/*", (req, res) => {
   res.status(404).json({
     error: "API endpoint not found.",
@@ -9110,8 +9520,8 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path5.resolve(process.cwd(), "dist");
-    if (fs4.existsSync(distDir)) {
+    const distDir = path6.resolve(process.cwd(), "dist");
+    if (fs5.existsSync(distDir)) {
       app.use(
         express.static(distDir, {
           maxAge: "1y",
@@ -9121,7 +9531,7 @@ async function startServer() {
       );
       app.get("*", (_req, res) => {
         res.setHeader("Cache-Control", "no-cache");
-        res.sendFile(path5.join(distDir, "index.html"));
+        res.sendFile(path6.join(distDir, "index.html"));
       });
     }
   }

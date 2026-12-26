@@ -35,6 +35,8 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/register': 'register',
   '/reset-password': 'reset-password',
   '/promo': 'promo',
+  '/products/cloudguard-ai/demo': 'cloudguard-demo',
+  '/cloudguard-ai/demo': 'cloudguard-demo',
 };
 
 const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
@@ -63,6 +65,14 @@ const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
   '/dashboard/settings': 'settings',
   '/security': 'security',
   '/dashboard/security': 'security',
+  '/codit-audit': 'codit-audit',
+  '/coditaudit': 'codit-audit',
+  '/dashboard/codit-audit': 'codit-audit',
+  '/dashboard/coditaudit': 'codit-audit',
+  '/cloudguard-ai': 'cloudguard-ai',
+  '/cloudguard': 'cloudguard-ai',
+  '/dashboard/cloudguard-ai': 'cloudguard-ai',
+  '/dashboard/cloudguard': 'cloudguard-ai',
 };
 
 export type ParsedAppPath =
@@ -135,5 +145,7 @@ export function buildDashboardPath(
 }
 
 export function buildPublicPath(route: PublicRoute): string {
-  return route === 'home' ? '/' : `/${route}`;
+  if (route === 'home') return '/';
+  if (route === 'cloudguard-demo') return '/products/cloudguard-ai/demo';
+  return `/${route}`;
 }

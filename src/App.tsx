@@ -6,12 +6,17 @@ import { LiveDemoModal } from './components/LiveDemoModal';
 import { PageTransition } from './components/MotionGraphics';
 import { PublicLayout, type PublicRoute } from './components/PublicLayout';
 import { SubscriptionCheckoutModal } from './components/SubscriptionCheckoutModal';
+import type { CloudGuardBillingCycle, CloudGuardPlanId } from '../shared/cloudGuard';
+import type { CoditAuditPlanId } from '../shared/coditAudit';
 import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
 import { AgentShieldPage } from './pages/AgentShieldPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { AuthPage } from './pages/AuthPages';
+import { CloudGuardDemoPage } from './pages/CloudGuardDemoPage';
+import { CloudGuardPage } from './pages/CloudGuardPage';
+import { CoditAuditPage } from './pages/CoditAuditPage';
 import { DashboardLayout, type DashboardRoute } from './pages/DashboardLayout';
 import { DashboardOverview } from './pages/DashboardOverview';
 import { DeepfakeImagePage } from './pages/DeepfakeImagePage';
@@ -81,6 +86,9 @@ function AppRouter() {
   );
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState<PlanId>('pro');
+  const [pendingCoditPlan, setPendingCoditPlan] = useState<CoditAuditPlanId | null>(null);
+  const [pendingCloudGuardPlan, setPendingCloudGuardPlan] = useState<CloudGuardPlanId | null>(null);
+  const [pendingCloudGuardCycle, setPendingCloudGuardCycle] = useState<CloudGuardBillingCycle | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
 
   const openCheckout = (plan: PlanId = 'pro') => {
@@ -227,6 +235,44 @@ function AppRouter() {
     pushUrl(buildPublicPath('login'));
   };
 
+  const openCoditAudit = (planId?: CoditAuditPlanId) => {
+    if (planId) {
+      setPendingCoditPlan(planId);
+    }
+    if (user) {
+      navigateDashboard('codit-audit');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'codit-audit', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openCloudGuardAI = (planId?: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => {
+    if (planId) {
+      setPendingCloudGuardPlan(planId);
+    }
+    if (cycle) {
+      setPendingCloudGuardCycle(cycle);
+    }
+    if (user) {
+      navigateDashboard('cloudguard-ai');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'cloudguard-ai', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openCloudGuardDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('cloudguard-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('cloudguard-demo'));
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#050a14] text-slate-300 flex items-center justify-center">
@@ -293,6 +339,35 @@ function AppRouter() {
               onTabChange={handleAgentShieldTabChange}
             />
           )}
+          {dashboardRoute === 'codit-audit' && (
+            <CoditAuditPage
+              initialPlan={pendingCoditPlan}
+              onConsumeInitialPlan={() => setPendingCoditPlan(null)}
+              onNavigateSettings={() => navigateDashboard('settings')}
+            />
+          )}
+          {dashboardRoute === 'cloudguard-ai' && (
+            <CloudGuardPage
+              initialPlan={pendingCloudGuardPlan}
+              initialCycle={pendingCloudGuardCycle}
+              onConsumeInitialPlan={() => {
+                setPendingCloudGuardPlan(null);
+                setPendingCloudGuardCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('cloudguard-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('cloudguard-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -317,6 +392,9 @@ function AppRouter() {
       currentRoute={publicRoute}
       onNavigate={navigatePublic}
       onOpenCheckout={() => openCheckout('pro')}
+      onOpenAgentShield={openAgentShield}
+      onOpenCoditAudit={() => openCoditAudit()}
+      onOpenCloudGuard={() => openCloudGuardAI()}
     >
       <PageTransition transitionKey={`pub-${publicRoute}`}>
         {publicRoute === 'home' && (
@@ -325,6 +403,9 @@ function AppRouter() {
             onOpenCheckout={() => openCheckout('pro')}
             onOpenDemo={() => setDemoOpen(true)}
             onOpenAgentShield={openAgentShield}
+            onOpenCoditAudit={openCoditAudit}
+            onOpenCloudGuard={openCloudGuardAI}
+            onOpenCloudGuardDemo={openCloudGuardDemo}
           />
         )}
         {publicRoute === 'product' && (
@@ -332,6 +413,15 @@ function AppRouter() {
             onNavigate={navigatePublic}
             onOpenCheckout={(planId) => openCheckout(planId)}
             onOpenAgentShield={openAgentShield}
+            onOpenCoditAudit={openCoditAudit}
+            onOpenCloudGuard={openCloudGuardAI}
+            onOpenCloudGuardDemo={openCloudGuardDemo}
+          />
+        )}
+        {publicRoute === 'cloudguard-demo' && (
+          <CloudGuardDemoPage
+            onSelectPlan={(planId, cycle) => openCloudGuardAI(planId, cycle)}
+            onBackToProducts={() => navigatePublic('product')}
           />
         )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
@@ -339,6 +429,9 @@ function AppRouter() {
           <PricingPage
             onNavigate={navigatePublic}
             onOpenCheckout={(planId) => openCheckout(planId)}
+            onOpenCoditAudit={openCoditAudit}
+            onOpenCloudGuard={openCloudGuardAI}
+            onOpenCloudGuardDemo={openCloudGuardDemo}
           />
         )}
         {publicRoute === 'about' && <AboutPage />}

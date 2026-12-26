@@ -1452,5 +1452,644 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update, delete: if false;
     }
+
+    // ---------- Codit Audit (AI Code Security & Vulnerability Auditing) ----------
+    function isValidCoditAuditSub(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'planId', 'status', 'maxRepos',
+          'maxLocPerMonth', 'maxAudits', 'auditsUsedThisPeriod',
+          'freeTrialClaimed', 'periodKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'status', 'maxRepos',
+          'maxLocPerMonth', 'maxAudits', 'auditsUsedThisPeriod',
+          'freeTrialClaimed', 'freeTrialEmailHash', 'periodKey',
+          'lastPaymentId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['free', 'starter', 'professional', 'enterprise']
+        && data.status is string && data.status in ['active', 'trial_exhausted', 'past_due', 'canceled', 'refunded']
+        && data.maxRepos is int && data.maxRepos >= -1 && data.maxRepos <= 10000
+        && data.maxLocPerMonth is int && data.maxLocPerMonth >= -1 && data.maxLocPerMonth <= 100000000
+        && data.maxAudits is int && data.maxAudits >= -1 && data.maxAudits <= 1000000
+        && data.auditsUsedThisPeriod is int && data.auditsUsedThisPeriod >= 0 && data.auditsUsedThisPeriod <= 1000000
+        && data.freeTrialClaimed is bool
+        && (!('freeTrialEmailHash' in data) || isValidSha256(data.freeTrialEmailHash))
+        && data.periodKey is string && data.periodKey.size() == 7 && data.periodKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && (!('lastPaymentId' in data) || isValidId(data.lastPaymentId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoditAuditTrialClaim(data, expectedUid) {
+      return data.keys().hasAll(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && isValidId(data.ownerId) && data.ownerId == expectedUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidSha256(data.emailHash)
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidCoditAuditEmailClaim(data, expectedHash) {
+      return data.keys().hasAll(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'emailHash', 'claimedAt'])
+        && isValidId(data.ownerId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidSha256(data.emailHash) && data.emailHash == expectedHash
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidCoditAuditPayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'planId', 'amountUsd', 'receiverEmail',
+          'transactionId', 'txHash', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'amountUsd', 'receiverEmail',
+          'transactionId', 'txHash', 'notes', 'status', 'adminNote',
+          'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['starter', 'professional', 'enterprise']
+        && (
+          (data.planId == 'starter' && data.amountUsd == 19) ||
+          (data.planId == 'professional' && data.amountUsd == 49) ||
+          (data.planId == 'enterprise' && data.amountUsd == 149)
+        )
+        && data.receiverEmail is string && data.receiverEmail == 'mdniloyparves76@gmail.com'
+        && data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 64 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(data.txHash)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254))
+        && data.status is string && data.status in ['pending_verification', 'approved', 'rejected', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoditAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.eventType is string && data.eventType in [
+          'codit_audit_free_trial_claimed',
+          'codit_audit_payment_submitted',
+          'codit_audit_payment_approved',
+          'codit_audit_payment_rejected',
+          'codit_audit_payment_refunded',
+          'codit_audit_subscription_updated'
+        ]
+        && data.targetResource is string && data.targetResource.size() <= 200
+        && data.details is string && data.details.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    match /codit_audit_subscriptions/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      // Users may ONLY initialize the strictly one-time Free Trial atomically with UID + email SHA-256 locks.
+      allow create: if isValidId(userId) && isSignedIn() && (
+        (isOwner(userId)
+          && isValidCoditAuditSub(incoming(), userId)
+          && request.auth.token.email is string
+          && incoming().userEmail == request.auth.token.email.lower()
+          && incoming().planId == 'free'
+          && incoming().status == 'active'
+          && incoming().maxRepos == 1
+          && incoming().maxLocPerMonth == 5000
+          && incoming().maxAudits == 1
+          && incoming().auditsUsedThisPeriod == 0
+          && incoming().freeTrialClaimed == true
+          && 'freeTrialEmailHash' in incoming()
+          && isOwnEmailHash(incoming().freeTrialEmailHash)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && !exists(/databases/$(database)/documents/codit_audit_trial_claims/$(userId))
+          && !exists(/databases/$(database)/documents/codit_audit_email_claims/$(incoming().freeTrialEmailHash))
+          && existsAfter(/databases/$(database)/documents/codit_audit_trial_claims/$(userId))
+          && existsAfter(/databases/$(database)/documents/codit_audit_email_claims/$(incoming().freeTrialEmailHash))
+          && getAfter(/databases/$(database)/documents/codit_audit_trial_claims/$(userId)).data.emailHash == incoming().freeTrialEmailHash
+          && getAfter(/databases/$(database)/documents/codit_audit_email_claims/$(incoming().freeTrialEmailHash)).data.ownerId == userId)
+        || (isAdmin()
+          && isValidCoditAuditSub(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time)
+      );
+      // Only verified administrators may change plans, limits, statuses, or reset counters.
+      allow update: if isValidId(userId) && isAdmin()
+        && isValidCoditAuditSub(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'planId', 'status', 'maxRepos', 'maxLocPerMonth', 'maxAudits',
+          'auditsUsedThisPeriod', 'periodKey', 'lastPaymentId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /codit_audit_trial_claims/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidCoditAuditTrialClaim(incoming(), userId)
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(incoming().emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/codit_audit_trial_claims/$(userId))
+        && !exists(/databases/$(database)/documents/codit_audit_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/codit_audit_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/codit_audit_subscriptions/$(userId))
+        && getAfter(/databases/$(database)/documents/codit_audit_email_claims/$(incoming().emailHash)).data.ownerId == userId
+        && getAfter(/databases/$(database)/documents/codit_audit_subscriptions/$(userId)).data.freeTrialEmailHash == incoming().emailHash;
+      allow update, delete: if false;
+    }
+
+    match /codit_audit_email_claims/{emailHash} {
+      allow get: if isValidId(emailHash) && isValidSha256(emailHash) && isSignedIn() && (
+        isAdmin() || isOwnEmailHash(emailHash)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(emailHash) && isValidSha256(emailHash)
+        && isValidCoditAuditEmailClaim(incoming(), emailHash)
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/codit_audit_email_claims/$(emailHash))
+        && existsAfter(/databases/$(database)/documents/codit_audit_trial_claims/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/codit_audit_subscriptions/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/codit_audit_trial_claims/$(request.auth.uid)).data.emailHash == emailHash
+        && getAfter(/databases/$(database)/documents/codit_audit_subscriptions/$(request.auth.uid)).data.freeTrialEmailHash == emailHash;
+      allow update, delete: if false;
+    }
+
+    match /codit_audit_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isVerified()
+        && isValidCoditAuditPayment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().userEmail == request.auth.token.email.lower()
+        && incoming().status == 'pending_verification'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnTxHash(incoming().transactionId, incoming().txHash)
+        && !exists(/databases/$(database)/documents/codit_audit_tx_claims/$(incoming().txHash))
+        && existsAfter(/databases/$(database)/documents/codit_audit_tx_claims/$(incoming().txHash))
+        && getAfter(/databases/$(database)/documents/codit_audit_tx_claims/$(incoming().txHash)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/codit_audit_tx_claims/$(incoming().txHash)).data.paymentId == paymentId;
+      allow update: if isValidId(paymentId) && isAdmin()
+        && isValidCoditAuditPayment(incoming())
+        && (
+          (existing().status == 'pending_verification' && incoming().status in ['approved', 'rejected']) ||
+          (existing().status == 'approved' && incoming().status == 'refunded')
+        )
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().planId == existing().planId
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().receiverEmail == existing().receiverEmail
+        && incoming().transactionId == existing().transactionId
+        && incoming().txHash == existing().txHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /codit_audit_tx_claims/{txHash} {
+      allow get: if isValidId(txHash) && isValidSha256(txHash) && isSignedIn() && (
+        isAdmin() ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(txHash) && isValidSha256(txHash)
+        && isValidAirtmTxClaim(incoming(), txHash)
+        && incoming().ownerId == request.auth.uid
+        && isOwnTxHash(incoming().transactionId, txHash)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/codit_audit_tx_claims/$(txHash))
+        && existsAfter(/databases/$(database)/documents/codit_audit_payments/$(incoming().paymentId))
+        && getAfter(/databases/$(database)/documents/codit_audit_payments/$(incoming().paymentId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/codit_audit_payments/$(incoming().paymentId)).data.txHash == txHash;
+      allow update, delete: if false;
+    }
+
+    match /codit_audit_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isSignedIn()
+        && isValidCoditAuditLog(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && request.auth.token.email is string
+        && incoming().actorEmail == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    function hasCoditAuditCiCdPlan(uid) {
+      return isAdmin() || (
+        exists(/databases/$(database)/documents/codit_audit_subscriptions/$(uid))
+        && get(/databases/$(database)/documents/codit_audit_subscriptions/$(uid)).data.planId in ['professional', 'enterprise']
+        && get(/databases/$(database)/documents/codit_audit_subscriptions/$(uid)).data.status == 'active'
+      );
+    }
+
+    function isValidCoditAuditWebhook(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'url', 'events', 'secretHash', 'secretLast4', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'url', 'events', 'secretHash', 'secretLast4',
+          'enabled', 'lastTestStatus', 'lastTestOk', 'lastTestMessage',
+          'lastTestedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 500 && data.url.matches('^https://.+')
+        && data.events is list && data.events.size() >= 1 && data.events.size() <= 7
+        && data.events.hasOnly([
+          'audit.started', 'audit.completed', 'vulnerability.critical',
+          'vulnerability.high', 'secret.detected', 'patch.suggested',
+          'compliance.violation'
+        ])
+        && isValidSha256(data.secretHash)
+        && data.secretLast4 is string && data.secretLast4.size() == 4
+        && data.enabled is bool
+        && (!('lastTestStatus' in data) || data.lastTestStatus == null || (data.lastTestStatus is int && data.lastTestStatus >= 100 && data.lastTestStatus <= 599))
+        && (!('lastTestOk' in data) || data.lastTestOk is bool)
+        && (!('lastTestMessage' in data) || (data.lastTestMessage is string && data.lastTestMessage.size() <= 300))
+        && (!('lastTestedAt' in data) || data.lastTestedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoditAuditPipeline(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'provider', 'repository', 'branchPattern', 'triggers', 'failOnSeverity', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'provider', 'repository', 'branchPattern',
+          'triggers', 'failOnSeverity', 'webhookId', 'enabled',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.provider is string && data.provider in ['github_actions', 'gitlab_ci', 'jenkins', 'bitbucket', 'generic']
+        && data.repository is string && data.repository.size() >= 3 && data.repository.size() <= 181
+        && data.branchPattern is string && data.branchPattern.size() >= 1 && data.branchPattern.size() <= 120
+        && data.triggers is list && data.triggers.size() >= 1 && data.triggers.size() <= 5
+        && data.triggers.hasOnly(['push', 'pull_request', 'tag', 'scheduled', 'manual'])
+        && data.failOnSeverity is string && data.failOnSeverity in ['critical', 'high', 'medium', 'none']
+        && (!('webhookId' in data) || data.webhookId == null || data.webhookId == '' || isValidId(data.webhookId))
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /codit_audit_webhooks/{webhookId} {
+      allow get: if isValidId(webhookId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(webhookId) && isSignedIn()
+        && isValidCoditAuditWebhook(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasCoditAuditCiCdPlan(request.auth.uid);
+      allow update: if isValidId(webhookId) && isSignedIn()
+        && isValidCoditAuditWebhook(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'url', 'events', 'secretHash', 'secretLast4',
+          'enabled', 'lastTestStatus', 'lastTestOk', 'lastTestMessage',
+          'lastTestedAt', 'updatedAt'
+        ])
+        && hasCoditAuditCiCdPlan(existing().ownerId);
+      allow delete: if isValidId(webhookId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /codit_audit_cicd_pipelines/{pipelineId} {
+      allow get: if isValidId(pipelineId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(pipelineId) && isSignedIn()
+        && isValidCoditAuditPipeline(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasCoditAuditCiCdPlan(request.auth.uid);
+      allow update: if isValidId(pipelineId) && isSignedIn()
+        && isValidCoditAuditPipeline(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'provider', 'repository', 'branchPattern',
+          'triggers', 'failOnSeverity', 'webhookId', 'enabled', 'updatedAt'
+        ])
+        && hasCoditAuditCiCdPlan(existing().ownerId);
+      allow delete: if isValidId(pipelineId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Codit Audit Enterprise Custom AST Compliance Rules ----------
+    function hasCoditAuditEnterprisePlan(uid) {
+      return isAdmin() || (
+        exists(/databases/$(database)/documents/codit_audit_subscriptions/$(uid))
+        && get(/databases/$(database)/documents/codit_audit_subscriptions/$(uid)).data.planId == 'enterprise'
+        && get(/databases/$(database)/documents/codit_audit_subscriptions/$(uid)).data.status == 'active'
+      );
+    }
+
+    function isValidCoditAuditComplianceRule(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ruleCode', 'name', 'framework', 'controlId',
+          'language', 'severity', 'astNodeType', 'astQuery',
+          'remediation', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ruleCode', 'name', 'framework', 'controlId',
+          'language', 'severity', 'astNodeType', 'astQuery',
+          'remediation', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ruleCode is string && data.ruleCode.size() >= 3 && data.ruleCode.size() <= 32 && data.ruleCode.matches('^[A-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.framework is string && data.framework in ['SOC2', 'ISO_27001', 'HIPAA', 'PCI_DSS', 'CUSTOM']
+        && data.controlId is string && data.controlId.size() >= 1 && data.controlId.size() <= 40
+        && data.language is string && data.language in ['typescript', 'javascript', 'python', 'go', 'java', 'yaml', 'any']
+        && data.severity is string && data.severity in ['critical', 'high', 'medium', 'low']
+        && data.astNodeType is string && data.astNodeType in [
+          'CallExpression', 'NewExpression', 'ImportDeclaration', 'PropertyAssignment',
+          'BinaryExpression', 'Literal', 'FunctionDeclaration', 'JSXAttribute',
+          'MemberExpression', 'VariableDeclarator'
+        ]
+        && data.astQuery is string && data.astQuery.size() >= 3 && data.astQuery.size() <= 400
+        && data.remediation is string && data.remediation.size() >= 1 && data.remediation.size() <= 600
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /codit_audit_compliance_rules/{ruleId} {
+      allow get: if isValidId(ruleId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(ruleId) && isSignedIn()
+        && isValidCoditAuditComplianceRule(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasCoditAuditEnterprisePlan(request.auth.uid);
+      allow update: if isValidId(ruleId) && isSignedIn()
+        && isValidCoditAuditComplianceRule(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ruleCode', 'name', 'framework', 'controlId', 'language',
+          'severity', 'astNodeType', 'astQuery', 'remediation', 'enabled', 'updatedAt'
+        ])
+        && hasCoditAuditEnterprisePlan(existing().ownerId);
+      allow delete: if isValidId(ruleId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- CloudGuard AI (Multi-Cloud Security Monitoring) ----------
+    function isValidCloudGuardSub(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
+          'maxCloudAccounts', 'maxAssets', 'freeTrialClaimed',
+          'periodKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
+          'maxCloudAccounts', 'maxAssets', 'freeTrialClaimed',
+          'freeTrialEmailHash', 'periodKey', 'lastPaymentId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['free', 'starter', 'professional', 'enterprise']
+        && data.billingCycle is string && data.billingCycle in ['monthly', 'yearly']
+        && data.status is string && data.status in ['active', 'trial_exhausted', 'past_due', 'canceled', 'refunded']
+        && data.maxCloudAccounts is int && data.maxCloudAccounts >= -1 && data.maxCloudAccounts <= 10000
+        && data.maxAssets is int && data.maxAssets >= -1 && data.maxAssets <= 10000000
+        && data.freeTrialClaimed is bool
+        && (!('freeTrialEmailHash' in data) || isValidSha256(data.freeTrialEmailHash))
+        && data.periodKey is string && data.periodKey.size() == 7 && data.periodKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && (!('lastPaymentId' in data) || isValidId(data.lastPaymentId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudGuardPayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'amountUsd',
+          'receiverEmail', 'transactionId', 'txHash', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'amountUsd',
+          'receiverEmail', 'transactionId', 'txHash', 'notes', 'status',
+          'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['starter', 'professional', 'enterprise']
+        && data.billingCycle is string && data.billingCycle in ['monthly', 'yearly']
+        && (
+          (data.billingCycle == 'monthly' && (
+            (data.planId == 'starter' && data.amountUsd == 29) ||
+            (data.planId == 'professional' && data.amountUsd == 79) ||
+            (data.planId == 'enterprise' && data.amountUsd == 249)
+          )) ||
+          (data.billingCycle == 'yearly' && (
+            (data.planId == 'starter' && data.amountUsd == 276) ||
+            (data.planId == 'professional' && data.amountUsd == 756) ||
+            (data.planId == 'enterprise' && data.amountUsd == 2388)
+          ))
+        )
+        && data.receiverEmail is string && data.receiverEmail == 'mdniloyparves76@gmail.com'
+        && data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 64 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(data.txHash)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254))
+        && data.status is string && data.status in ['pending_verification', 'approved', 'rejected', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudGuardAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.eventType is string && data.eventType in [
+          'cloudguard_free_trial_claimed',
+          'cloudguard_payment_submitted',
+          'cloudguard_payment_approved',
+          'cloudguard_payment_rejected',
+          'cloudguard_payment_refunded',
+          'cloudguard_subscription_updated'
+        ]
+        && data.targetResource is string && data.targetResource.size() <= 200
+        && data.details is string && data.details.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    match /cloudguard_subscriptions/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && (
+        (isOwner(userId)
+          && isValidCloudGuardSub(incoming(), userId)
+          && request.auth.token.email is string
+          && incoming().userEmail == request.auth.token.email.lower()
+          && incoming().planId == 'free'
+          && incoming().status == 'active'
+          && incoming().maxCloudAccounts == 1
+          && incoming().maxAssets == 25
+          && incoming().freeTrialClaimed == true
+          && 'freeTrialEmailHash' in incoming()
+          && isOwnEmailHash(incoming().freeTrialEmailHash)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && !exists(/databases/$(database)/documents/cloudguard_trial_claims/$(userId))
+          && !exists(/databases/$(database)/documents/cloudguard_email_claims/$(incoming().freeTrialEmailHash))
+          && existsAfter(/databases/$(database)/documents/cloudguard_trial_claims/$(userId))
+          && existsAfter(/databases/$(database)/documents/cloudguard_email_claims/$(incoming().freeTrialEmailHash))
+          && getAfter(/databases/$(database)/documents/cloudguard_trial_claims/$(userId)).data.emailHash == incoming().freeTrialEmailHash
+          && getAfter(/databases/$(database)/documents/cloudguard_email_claims/$(incoming().freeTrialEmailHash)).data.ownerId == userId)
+        || (isAdmin()
+          && isValidCloudGuardSub(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time)
+      );
+      allow update: if isValidId(userId) && isAdmin()
+        && isValidCloudGuardSub(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'planId', 'billingCycle', 'status', 'maxCloudAccounts',
+          'maxAssets', 'periodKey', 'lastPaymentId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /cloudguard_trial_claims/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidCoditAuditTrialClaim(incoming(), userId)
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(incoming().emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/cloudguard_trial_claims/$(userId))
+        && !exists(/databases/$(database)/documents/cloudguard_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/cloudguard_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/cloudguard_subscriptions/$(userId))
+        && getAfter(/databases/$(database)/documents/cloudguard_email_claims/$(incoming().emailHash)).data.ownerId == userId
+        && getAfter(/databases/$(database)/documents/cloudguard_subscriptions/$(userId)).data.freeTrialEmailHash == incoming().emailHash;
+      allow update, delete: if false;
+    }
+
+    match /cloudguard_email_claims/{emailHash} {
+      allow get: if isValidId(emailHash) && isValidSha256(emailHash) && isSignedIn() && (
+        isAdmin() || isOwnEmailHash(emailHash)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(emailHash) && isValidSha256(emailHash)
+        && isValidCoditAuditEmailClaim(incoming(), emailHash)
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/cloudguard_email_claims/$(emailHash))
+        && existsAfter(/databases/$(database)/documents/cloudguard_trial_claims/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/cloudguard_subscriptions/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/cloudguard_trial_claims/$(request.auth.uid)).data.emailHash == emailHash
+        && getAfter(/databases/$(database)/documents/cloudguard_subscriptions/$(request.auth.uid)).data.freeTrialEmailHash == emailHash;
+      allow update, delete: if false;
+    }
+
+    match /cloudguard_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isVerified()
+        && isValidCloudGuardPayment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().userEmail == request.auth.token.email.lower()
+        && incoming().status == 'pending_verification'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnTxHash(incoming().transactionId, incoming().txHash)
+        && !exists(/databases/$(database)/documents/cloudguard_tx_claims/$(incoming().txHash))
+        && existsAfter(/databases/$(database)/documents/cloudguard_tx_claims/$(incoming().txHash))
+        && getAfter(/databases/$(database)/documents/cloudguard_tx_claims/$(incoming().txHash)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/cloudguard_tx_claims/$(incoming().txHash)).data.paymentId == paymentId;
+      allow update: if isValidId(paymentId) && isAdmin()
+        && isValidCloudGuardPayment(incoming())
+        && (
+          (existing().status == 'pending_verification' && incoming().status in ['approved', 'rejected']) ||
+          (existing().status == 'approved' && incoming().status == 'refunded')
+        )
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().planId == existing().planId
+        && incoming().billingCycle == existing().billingCycle
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().receiverEmail == existing().receiverEmail
+        && incoming().transactionId == existing().transactionId
+        && incoming().txHash == existing().txHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /cloudguard_tx_claims/{txHash} {
+      allow get: if isValidId(txHash) && isValidSha256(txHash) && isSignedIn() && (
+        isAdmin() || (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(txHash) && isValidSha256(txHash)
+        && isValidAirtmTxClaim(incoming(), txHash)
+        && incoming().ownerId == request.auth.uid
+        && isOwnTxHash(incoming().transactionId, txHash)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/cloudguard_tx_claims/$(txHash))
+        && existsAfter(/databases/$(database)/documents/cloudguard_payments/$(incoming().paymentId))
+        && getAfter(/databases/$(database)/documents/cloudguard_payments/$(incoming().paymentId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/cloudguard_payments/$(incoming().paymentId)).data.txHash == txHash;
+      allow update, delete: if false;
+    }
+
+    match /cloudguard_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isSignedIn()
+        && isValidCloudGuardAuditLog(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && request.auth.token.email is string
+        && incoming().actorEmail == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
   }
 }

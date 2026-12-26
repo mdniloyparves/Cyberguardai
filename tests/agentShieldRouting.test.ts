@@ -152,7 +152,7 @@ test('Sidebar, App router, AgentShield page, Overview card, and Admin tab are pr
   const publicLayoutSrc = fs.readFileSync(path.join(ROOT, 'src/components/PublicLayout.tsx'), 'utf8');
   const productSrc = fs.readFileSync(path.join(ROOT, 'src/pages/ProductPage.tsx'), 'utf8');
   assert.ok(publicLayoutSrc.includes("{ route: 'home', label: 'Home' }"));
-  assert.ok(publicLayoutSrc.includes("{ route: 'product', label: 'Product' }"));
+  assert.ok(publicLayoutSrc.includes("{ route: 'product', label: 'Products' }"));
   assert.ok(appSrc.includes("publicRoute === 'home'"));
   assert.ok(appSrc.includes("publicRoute === 'product'"));
   assert.ok(appSrc.includes('<ProductPage'));

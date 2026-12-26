@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Cloud, Code2, Cpu, Menu, ShieldCheck, X } from 'lucide-react';
 import { LogoReticle } from './MotionGraphics';
 import { CONTACT_EMAIL } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,12 +17,16 @@ export type PublicRoute =
   | 'login'
   | 'register'
   | 'reset-password'
-  | 'promo';
+  | 'promo'
+  | 'cloudguard-demo';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: () => void;
+  onOpenAgentShield?: () => void;
+  onOpenCoditAudit?: () => void;
+  onOpenCloudGuard?: () => void;
   children: React.ReactNode;
 }
 
@@ -30,14 +34,32 @@ export function PublicLayout({
   currentRoute,
   onNavigate,
   onOpenCheckout,
+  onOpenAgentShield,
+  onOpenCoditAudit,
+  onOpenCloudGuard,
   children,
 }: PublicLayoutProps) {
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const productsDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        productsDropdownRef.current &&
+        !productsDropdownRef.current.contains(e.target as Node)
+      ) {
+        setProductsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const navItems: Array<{ route: PublicRoute; label: string }> = [
     { route: 'home', label: 'Home' },
-    { route: 'product', label: 'Product' },
+    { route: 'product', label: 'Products' },
     { route: 'features', label: 'Features' },
     { route: 'pricing', label: 'Pricing' },
     { route: 'about', label: 'About' },
@@ -46,7 +68,15 @@ export function PublicLayout({
 
   const handleNav = (route: PublicRoute | 'dashboard') => {
     setMobileOpen(false);
+    setProductsMenuOpen(false);
     onNavigate(route);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleProductAction = (action: () => void) => {
+    setMobileOpen(false);
+    setProductsMenuOpen(false);
+    action();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -76,20 +106,129 @@ export function PublicLayout({
           </motion.button>
 
           <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium">
-            {navItems.map((item) => (
-              <button
-                key={item.route}
-                type="button"
-                onClick={() => handleNav(item.route)}
-                className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-0.5 border-b ${
-                  currentRoute === item.route
-                    ? 'text-white border-blue-500'
-                    : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            {navItems.map((item) =>
+              item.route === 'product' ? (
+                <div
+                  key={item.route}
+                  ref={productsDropdownRef}
+                  className="relative"
+                  onMouseEnter={() => setProductsMenuOpen(true)}
+                  onMouseLeave={() => setProductsMenuOpen(false)}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={productsMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setProductsMenuOpen((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-0.5 border-b ${
+                      currentRoute === 'product' || currentRoute === 'cloudguard-demo'
+                        ? 'text-white border-blue-500'
+                        : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
+                    }`}
+                  >
+                    <span>Products</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform ${
+                        productsMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {productsMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute left-0 top-full pt-2 w-72 z-50"
+                    >
+                      <div className="bg-[#0a1222] border border-[#1f3354] rounded-xl shadow-2xl p-2 space-y-1 backdrop-blur-md">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleNav('product')}
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">CyberGuard Core</p>
+                            <p className="text-[11px] text-slate-400">Threat, phishing &amp; media verification</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenAgentShield ? onOpenAgentShield() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Cpu className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">AgentShield AI</p>
+                            <p className="text-[11px] text-slate-400">AI agent security &amp; guardrails</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenCoditAudit ? onOpenCoditAudit() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Code2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">Codit Audit</p>
+                            <p className="text-[11px] text-slate-400">AI code security &amp; SAST auditing</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenCloudGuard ? onOpenCloudGuard() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Cloud className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">CloudGuard AI</p>
+                            <p className="text-[11px] text-slate-400">Multi-cloud posture &amp; misconfigurations</p>
+                          </div>
+                        </button>
+                        <div className="border-t border-[#16243d] pt-1 mt-1">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('cloudguard-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/50 text-xs font-semibold text-cyan-300 transition-colors cursor-pointer"
+                          >
+                            Try CloudGuard AI Live Demo &rarr;
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleNav(item.route)}
+                  className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-0.5 border-b ${
+                    currentRoute === item.route
+                      ? 'text-white border-blue-500'
+                      : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ),
+            )}
           </nav>
 
           <div className="hidden md:flex items-center gap-3 shrink-0">
@@ -135,6 +274,48 @@ export function PublicLayout({
                 {item.label}
               </button>
             ))}
+            <div className="pl-3 border-l border-[#1f3354] space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenAgentShield ? onOpenAgentShield() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-slate-300 hover:text-white py-1"
+              >
+                AgentShield AI
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenCoditAudit ? onOpenCoditAudit() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-slate-300 hover:text-white py-1"
+              >
+                Codit Audit
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenCloudGuard ? onOpenCloudGuard() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-cyan-300 hover:text-cyan-200 py-1"
+              >
+                CloudGuard AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('cloudguard-demo')}
+                className="block w-full text-left text-xs font-semibold text-cyan-400 hover:text-cyan-300 py-1"
+              >
+                Try CloudGuard Demo &rarr;
+              </button>
+            </div>
             {onOpenCheckout && (
               <button
                 type="button"
@@ -206,6 +387,9 @@ export function PublicLayout({
             </button>
             <button type="button" onClick={() => handleNav('contact')} className="block text-slate-400 hover:text-white transition-colors">
               Contact
+            </button>
+            <button type="button" onClick={() => handleNav('cloudguard-demo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
+              CloudGuard AI Demo
             </button>
             <button type="button" onClick={() => handleNav('promo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
               Promo Video (30s)

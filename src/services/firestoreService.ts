@@ -38,7 +38,13 @@ import {
   evaluateSubscriptionQuota,
   getCurrentPeriodKey,
 } from '../../shared/scanQuotaPolicy';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  isFirestoreOfflineError,
+  OperationType,
+} from '../lib/firebase';
 
 export { evaluateSubscriptionQuota, getCurrentPeriodKey };
 
@@ -221,6 +227,11 @@ export async function ensureUserProfileAndSubscription(params: {
       });
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(
+        'Firestore is currently unreachable for this project. Verify that Cloud Firestore API (firestore.googleapis.com) is enabled and the "(default)" database exists in Firebase Console.',
+      );
+    }
     handleFirestoreError(error, OperationType.WRITE, `users/${params.uid}`);
   }
 

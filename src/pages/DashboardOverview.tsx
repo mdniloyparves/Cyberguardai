@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowRight, Cpu, Film, Image as ImageIcon, Link2, MailWarning } from 'lucide-react';
+import { ArrowRight, Cloud, Code2, Cpu, Film, Image as ImageIcon, Link2, MailWarning } from 'lucide-react';
 import { GlobalThreatMap } from '../components/GlobalThreatMap';
 import { engineStatusLabel, RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
@@ -162,25 +162,67 @@ export function DashboardOverview({ onNavigate }: { onNavigate: (route: Dashboar
         ))}
       </div>
 
-      {/* AgentShield AI Product Entry */}
-      <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <Cpu className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-          <div>
-            <h2 className="text-sm font-semibold text-white">AgentShield AI — AI Agent Security</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Inventory AI agents, inspect prompt injections, audit tool permissions, detect secret leakage, and manage AgentShield plans (Free to Enterprise).
-            </p>
+      {/* Integrated SaaS Products */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg px-6 py-4 flex flex-col justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Cpu className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-semibold text-white">AgentShield AI — AI Agent Security</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Inventory AI agents, inspect prompt injections, audit tool permissions, detect secret leakage, and manage AgentShield plans (Free to Enterprise).
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('agentshield')}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md cursor-pointer whitespace-nowrap self-start"
+          >
+            <span>Open AgentShield AI</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('agentshield')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <span>Open AgentShield AI</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+
+        <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg px-6 py-4 flex flex-col justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Code2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-semibold text-white">Codit Audit — AI Code Security</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Automated SAST, OWASP Top 10 detection, secret scanning, and AI-generated secure code patches. Free to Enterprise plans.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('codit-audit')}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md cursor-pointer whitespace-nowrap self-start"
+          >
+            <span>View Plans</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="bg-[#0a1222] border border-cyan-500/35 rounded-lg px-6 py-4 flex flex-col justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Cloud className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-semibold text-white">CloudGuard AI — Multi-Cloud Security</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Continuously scan AWS, Azure, and GCP for misconfigurations, exposed buckets, IAM risks, and compliance gaps.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('cloudguard-ai')}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer whitespace-nowrap self-start"
+          >
+            <span>Open CloudGuard AI</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Global Threat Intelligence Map (Simulated Telemetry) */}

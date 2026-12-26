@@ -11,7 +11,15 @@ import {
   type User,
 } from 'firebase/auth';
 import type { ProviderHealthStatus } from '../../shared/types';
-import { auth, googleProvider, testFirestoreConnection } from '../lib/firebase';
+import {
+  auth,
+  googleProvider,
+  isFirestoreOfflineError,
+  retryFirestoreConnection,
+  subscribeFirestoreConnectionError,
+  testFirestoreConnection,
+  waitForFirestoreReady,
+} from '../lib/firebase';
 import {
   ensureUserProfileAndSubscription,
   type SubscriptionDoc,
@@ -26,6 +34,7 @@ interface AuthContextValue {
   authReady: boolean;
   isAdmin: boolean;
   authError: string | null;
+  firestoreNotice: string | null;
   verificationBannerNotice: string | null;
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
@@ -35,6 +44,7 @@ interface AuthContextValue {
   resendVerificationEmail: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<void>;
+  retryFirestore: () => Promise<void>;
   refreshProviderHealth: () => Promise<void>;
   getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
 }
@@ -78,8 +88,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [serverIsAdmin, setServerIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [firestoreNotice, setFirestoreNotice] = useState<string | null>(null);
   const [verificationBannerNotice, setVerificationBannerNotice] = useState<string | null>(null);
   const lastVerificationSentAtRef = useRef<number>(0);
+  const profileLoadInFlightRef = useRef<{ uid: string; promise: Promise<void> } | null>(null);
 
   const fetchProviderHealth = async () => {
     try {
@@ -112,21 +124,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadProfileAndSub = async (fbUser: User) => {
-    try {
-      const { profile: loadedProfile, subscription: loadedSub } =
-        await ensureUserProfileAndSubscription({
-          uid: fbUser.uid,
-          email: fbUser.email || '',
-          displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Analyst',
-        });
-      setProfile(loadedProfile);
-      setSubscription(loadedSub);
-    } catch (err) {
-      console.error('Failed to initialize user profile:', err);
+    if (profileLoadInFlightRef.current?.uid === fbUser.uid) {
+      return profileLoadInFlightRef.current.promise;
     }
+    const promise = (async () => {
+      try {
+        const reachable = await waitForFirestoreReady();
+        if (!reachable) return;
+        const { profile: loadedProfile, subscription: loadedSub } =
+          await ensureUserProfileAndSubscription({
+            uid: fbUser.uid,
+            email: fbUser.email || '',
+            displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Analyst',
+          });
+        setProfile(loadedProfile);
+        setSubscription(loadedSub);
+      } catch (err) {
+        if (isFirestoreOfflineError(err)) {
+          console.warn('Firestore unavailable while loading profile:', err instanceof Error ? err.message : err);
+        } else {
+          console.error('Failed to initialize user profile:', err);
+        }
+      } finally {
+        if (profileLoadInFlightRef.current?.uid === fbUser.uid) {
+          profileLoadInFlightRef.current = null;
+        }
+      }
+    })();
+    profileLoadInFlightRef.current = { uid: fbUser.uid, promise };
+    return promise;
   };
 
   useEffect(() => {
+    const unsubscribeNotice = subscribeFirestoreConnectionError(setFirestoreNotice);
     void testFirestoreConnection();
     void fetchProviderHealth();
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
@@ -140,7 +170,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setAuthReady(true);
     });
-    return unsubscribe;
+    return () => {
+      unsubscribeNotice();
+      unsubscribe();
+    };
   }, []);
 
   // Admin privileges are derived strictly from verified server-side authorization
@@ -155,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authReady,
     isAdmin,
     authError,
+    firestoreNotice,
     verificationBannerNotice,
     clearAuthError: () => setAuthError(null),
     signInWithGoogle: async () => {
@@ -257,6 +291,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           loadProfileAndSub(auth.currentUser),
           checkServerAdminRole(auth.currentUser),
         ]);
+      }
+    },
+    retryFirestore: async () => {
+      const ok = await retryFirestoreConnection();
+      if (ok && auth.currentUser) {
+        await loadProfileAndSub(auth.currentUser);
       }
     },
     refreshProviderHealth: fetchProviderHealth,
