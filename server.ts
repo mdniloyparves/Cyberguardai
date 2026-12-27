@@ -26,6 +26,12 @@ import {
   verifyCoditAuditPaidTier,
 } from './server/coditAuditWebhooks.ts';
 import {
+  ALERT_WEBHOOK_EVENT_IDS,
+  ALERT_WEBHOOK_LIMITS,
+  type AlertWebhookEventId,
+} from './shared/alertWebhooks.ts';
+import { dispatchAlertWebhookTest } from './server/alertWebhooks.ts';
+import {
   buildContactSecurityConfig,
   buildContentAndDedupHashes,
   checkAndRecordEmailRateLimit,
@@ -306,6 +312,16 @@ const coditWebhookTestLimiter = rateLimit({
   keyGenerator: rateLimitKey,
   validate: { xForwardedForHeader: false, default: true },
   message: { error: 'Too many webhook test deliveries. Please wait a minute and try again.' },
+});
+
+const alertWebhookTestLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey,
+  validate: { xForwardedForHeader: false, default: true },
+  message: { error: 'Too many alert webhook tests. Please wait a minute and try again.' },
 });
 
 const promoTtsLimiter = rateLimit({
@@ -3035,6 +3051,57 @@ app.post(
       res.status(500).type('application/json').json({
         ok: false,
         error: err instanceof Error ? err.message : 'Unable to send test webhook.',
+      });
+    }
+  },
+);
+
+// Settings Slack & Discord Critical Security Alert Webhook Test Delivery
+app.post(
+  '/api/settings/webhooks/test',
+  alertWebhookTestLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const eventEnum = z.enum(
+        ALERT_WEBHOOK_EVENT_IDS as [AlertWebhookEventId, ...AlertWebhookEventId[]],
+      );
+      const testSchema = z.object({
+        provider: z.enum(['slack', 'discord']),
+        url: z.string().trim().min(12).max(ALERT_WEBHOOK_LIMITS.maxUrlLength),
+        webhookName: z.string().trim().min(1).max(ALERT_WEBHOOK_LIMITS.maxNameLength),
+        minSeverity: z.enum(['critical', 'high']).default('critical'),
+        events: z
+          .array(eventEnum)
+          .min(1)
+          .max(ALERT_WEBHOOK_EVENT_IDS.length)
+          .default(['critical_url_threat']),
+        mentionTag: z.enum(['none', 'here', 'channel']).default('none'),
+      });
+      const parsed = testSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type('application/json').json({
+          ok: false,
+          error: parsed.error.issues[0]?.message || 'Invalid alert webhook test request.',
+        });
+        return;
+      }
+
+      const result = await dispatchAlertWebhookTest({
+        provider: parsed.data.provider,
+        url: parsed.data.url,
+        webhookName: parsed.data.webhookName,
+        minSeverity: parsed.data.minSeverity,
+        events: parsed.data.events,
+        mentionTag: parsed.data.mentionTag,
+        actorEmail: req.user!.email,
+      });
+
+      res.status(result.ok ? 200 : 400).type('application/json').json(result);
+    } catch (err) {
+      res.status(500).type('application/json').json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Unable to send test alert.',
       });
     }
   },

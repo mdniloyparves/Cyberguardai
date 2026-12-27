@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowRight, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Server, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Server, Shield, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
 import {
   CLOUDGUARD_META,
   type CloudGuardBillingCycle,
   type CloudGuardPlanId,
 } from '../../shared/cloudGuard';
 import { CODIT_AUDIT_META, type CoditAuditPlanId } from '../../shared/coditAudit';
+import {
+  VIBE_CODE_META,
+  type VibeCodeBillingCycle,
+  type VibeCodePlanId,
+} from '../../shared/vibeCode';
 import {
   CONTACT_EMAIL,
   SUBSCRIPTION_PLANS,
@@ -17,6 +22,7 @@ import {
 } from '../../shared/types';
 import { CloudGuardPlansGrid } from '../components/CloudGuardPlansGrid';
 import { CoditAuditPlansGrid } from '../components/CoditAuditPlansGrid';
+import { VibeCodePlansGrid } from '../components/VibeCodePlansGrid';
 import { FaqSection } from '../components/FaqSection';
 import {
   AmbientGridBackdrop,
@@ -75,6 +81,8 @@ export function HomePage({
   onOpenCoditAudit,
   onOpenCloudGuard,
   onOpenCloudGuardDemo,
+  onOpenVibeCode,
+  onOpenVibeCodeDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: () => void;
@@ -83,6 +91,8 @@ export function HomePage({
   onOpenCoditAudit?: (planId?: CoditAuditPlanId) => void;
   onOpenCloudGuard?: (planId?: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => void;
   onOpenCloudGuardDemo?: () => void;
+  onOpenVibeCode?: (planId?: VibeCodePlanId, cycle?: VibeCodeBillingCycle) => void;
+  onOpenVibeCodeDemo?: () => void;
 }) {
   const { user } = useAuth();
 
@@ -106,7 +116,7 @@ export function HomePage({
               <h1 className="text-[29px] text-center leading-[1.1] font-semibold tracking-tight text-[#18d51e] mb-6">
                 Detect threats. Verify reality. Protect digital identity.
               </h1>
-              <p className="text-base text-[#2c0bef] leading-relaxed max-w-xl mb-8">
+              <p className="text-base text-[#ceb2ea] leading-relaxed max-w-xl mb-8">
                 CyberGuard AI unites zero-SSRF URL triage, AI-assisted phishing analysis, modular
                 deepfake forensic adapters, and auditable PDF reporting in a single workspace built
                 for transparent security decisions.
@@ -244,7 +254,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('product')}
-                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 rounded-md transition-colors cursor-pointer"
+                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 bg-[#3f1c1c] rounded-md transition-colors cursor-pointer"
               >
                 View Product Details
               </button>
@@ -312,7 +322,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('product')}
-                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 rounded-md transition-colors cursor-pointer"
+                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 bg-[#502121] rounded-md transition-colors cursor-pointer"
               >
                 Explore Product Suite
               </button>
@@ -359,7 +369,7 @@ export function HomePage({
                 onClick={() =>
                   onOpenCloudGuardDemo ? onOpenCloudGuardDemo() : onNavigate('cloudguard-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#0e18d9] hover:bg-blue-600 text-white rounded-md transition-colors cursor-pointer"
               >
                 <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
@@ -367,7 +377,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => (onOpenCloudGuard ? onOpenCloudGuard() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 rounded-md transition-colors cursor-pointer"
+                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 bg-[#4f1b1b] rounded-md transition-colors cursor-pointer"
               >
                 View Plans
               </button>
@@ -385,6 +395,69 @@ export function HomePage({
               return (
                 <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
                   <Icon className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </RevealBlock>
+      </section>
+
+      {/* Vibe-Code Maintenance & Security Flagship Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-gradient-to-br from-[#071a18]/95 via-[#0a1222]/95 to-[#081a2d]/95 border border-emerald-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <Wrench className="w-6 h-6 text-emerald-400 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-emerald-400 mb-1 uppercase tracking-wider">
+                    Flagship · {VIBE_CODE_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {VIBE_CODE_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-emerald-100/90 mt-1">
+                    {VIBE_CODE_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {VIBE_CODE_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenVibeCodeDemo ? onOpenVibeCodeDemo() : onNavigate('vibe-code-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#1239b7] hover:bg-blue-600 text-white rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenVibeCode ? onOpenVibeCode() : onNavigate('product'))}
+                className="px-5 py-2.5 text-sm font-medium text-emerald-200 hover:text-white border border-emerald-500/40 hover:border-emerald-400 bg-[#4d1b1b] rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#16313a]">
+            {[
+              { icon: Code2, text: 'AI codebase scanner for secrets, SQLi, XSS & RLS' },
+              { icon: Sparkles, text: '1-click side-by-side auto-patch diff viewer' },
+              { icon: AlertTriangle, text: 'Hallucinated package & CVE drift alerts' },
+              { icon: ShieldCheck, text: 'Runtime latency, error spike & uptime guard' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <span>{item.text}</span>
                 </div>
               );
@@ -605,14 +678,19 @@ export function PricingPage({
   onOpenCoditAudit,
   onOpenCloudGuard,
   onOpenCloudGuardDemo,
+  onOpenVibeCode,
+  onOpenVibeCodeDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: (planId: PlanId) => void;
   onOpenCoditAudit?: (planId?: CoditAuditPlanId) => void;
   onOpenCloudGuard?: (planId?: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => void;
   onOpenCloudGuardDemo?: () => void;
+  onOpenVibeCode?: (planId?: VibeCodePlanId, cycle?: VibeCodeBillingCycle) => void;
+  onOpenVibeCodeDemo?: () => void;
 }) {
   const [cloudGuardCycle, setCloudGuardCycle] = useState<CloudGuardBillingCycle>('monthly');
+  const [vibeCodeCycle, setVibeCodeCycle] = useState<VibeCodeBillingCycle>('monthly');
   const plans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -751,6 +829,49 @@ export function PricingPage({
           onSelectPlan={(planId, cycle) => {
             if (onOpenCloudGuard) {
               onOpenCloudGuard(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* Vibe-Code Maintenance & Security 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-emerald-400 uppercase tracking-wider">
+              {VIBE_CODE_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <Wrench className="w-7 h-7 text-emerald-400 shrink-0" />
+              <span>{VIBE_CODE_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {VIBE_CODE_META.tagline} Switch between Monthly and Annual (20% off) billing. Free
+              is strictly one trial per user account and email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenVibeCodeDemo ? onOpenVibeCodeDemo() : onNavigate('vibe-code-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Demo Sandbox</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <VibeCodePlansGrid
+          billingCycle={vibeCodeCycle}
+          onBillingCycleChange={setVibeCodeCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenVibeCode) {
+              onOpenVibeCode(planId, cycle);
             } else {
               onNavigate('register');
             }

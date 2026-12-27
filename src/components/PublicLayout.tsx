@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, Cloud, Code2, Cpu, Menu, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, Cloud, Code2, Cpu, Menu, ShieldCheck, Wrench, X } from 'lucide-react';
 import { LogoReticle } from './MotionGraphics';
 import { CONTACT_EMAIL } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
@@ -18,7 +18,8 @@ export type PublicRoute =
   | 'register'
   | 'reset-password'
   | 'promo'
-  | 'cloudguard-demo';
+  | 'cloudguard-demo'
+  | 'vibe-code-demo';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;
@@ -27,6 +28,7 @@ interface PublicLayoutProps {
   onOpenAgentShield?: () => void;
   onOpenCoditAudit?: () => void;
   onOpenCloudGuard?: () => void;
+  onOpenVibeCode?: () => void;
   children: React.ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function PublicLayout({
   onOpenAgentShield,
   onOpenCoditAudit,
   onOpenCloudGuard,
+  onOpenVibeCode,
   children,
 }: PublicLayoutProps) {
   const { user } = useAuth();
@@ -81,10 +84,10 @@ export function PublicLayout({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#050a14] text-slate-100">
+      <div className="min-h-screen flex flex-col bg-[#2b1810] text-slate-100">
       {/* Strict 3-zone top bar contract: Wordmark — 4 single-line links — 1 primary action */}
-      <header className="sticky top-0 z-40 h-16 bg-[#050a14]/90 backdrop-blur-md border-b border-[#16243d]">
-        <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between gap-8 bg-[#070ca0]">
+      <header className="sticky top-0 z-40 h-16 bg-[#2b1810]/90 backdrop-blur-md border-b border-[#5a3727]">
+        <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between gap-8 bg-[#362016]">
           <motion.button
             type="button"
             onClick={() => handleNav('home')}
@@ -100,9 +103,6 @@ export function PublicLayout({
                 className="w-9 h-9 rounded object-cover shrink-0"
               />
             </LogoReticle>
-            <span className="bg-[#2a09ad] text-[21px] border border-[#ec1bc4] text-[#e5f616]">
-              CyberGuard AI
-            </span>
           </motion.button>
 
           <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium">
@@ -121,7 +121,9 @@ export function PublicLayout({
                     aria-haspopup="menu"
                     onClick={() => setProductsMenuOpen((prev) => !prev)}
                     className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-0.5 border-b ${
-                      currentRoute === 'product' || currentRoute === 'cloudguard-demo'
+                      currentRoute === 'product' ||
+                      currentRoute === 'cloudguard-demo' ||
+                      currentRoute === 'vibe-code-demo'
                         ? 'text-white border-blue-500'
                         : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
                     }`}
@@ -200,7 +202,23 @@ export function PublicLayout({
                             <p className="text-[11px] text-slate-400">Multi-cloud posture &amp; misconfigurations</p>
                           </div>
                         </button>
-                        <div className="border-t border-[#16243d] pt-1 mt-1">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenVibeCode ? onOpenVibeCode() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Wrench className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">Vibe-Code Security</p>
+                            <p className="text-[11px] text-slate-400">Audit &amp; patch AI-generated codebases</p>
+                          </div>
+                        </button>
+                        <div className="border-t border-[#16243d] pt-1 mt-1 space-y-1">
                           <button
                             type="button"
                             role="menuitem"
@@ -208,6 +226,14 @@ export function PublicLayout({
                             className="w-full text-left px-3 py-2 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/50 text-xs font-semibold text-cyan-300 transition-colors cursor-pointer"
                           >
                             Try CloudGuard AI Live Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('vibe-code-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-emerald-950/40 hover:bg-emerald-900/50 text-xs font-semibold text-emerald-300 transition-colors cursor-pointer"
+                          >
+                            Try Vibe-Code Security Demo &rarr;
                           </button>
                         </div>
                       </div>
@@ -232,15 +258,6 @@ export function PublicLayout({
           </nav>
 
           <div className="hidden md:flex items-center gap-3 shrink-0">
-            {onOpenCheckout && (
-              <button
-                type="button"
-                onClick={onOpenCheckout}
-                className="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              >
-                Subscribe Now
-              </button>
-            )}
             <button
               type="button"
               onClick={() => handleNav(user ? 'dashboard' : 'login')}
@@ -315,6 +332,24 @@ export function PublicLayout({
               >
                 Try CloudGuard Demo &rarr;
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenVibeCode ? onOpenVibeCode() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-emerald-300 hover:text-emerald-200 py-1"
+              >
+                Vibe-Code Maintenance &amp; Security
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('vibe-code-demo')}
+                className="block w-full text-left text-xs font-semibold text-emerald-400 hover:text-emerald-300 py-1"
+              >
+                Try Vibe-Code Security Demo &rarr;
+              </button>
             </div>
             {onOpenCheckout && (
               <button
@@ -341,7 +376,7 @@ export function PublicLayout({
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-[#16243d] bg-[#060c18]">
+      <footer className="border-t border-[#5a3727] bg-[#24130c]">
         <div className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2 space-y-3">
             <div className="flex items-center gap-3 text-white font-semibold">
@@ -390,6 +425,9 @@ export function PublicLayout({
             </button>
             <button type="button" onClick={() => handleNav('cloudguard-demo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
               CloudGuard AI Demo
+            </button>
+            <button type="button" onClick={() => handleNav('vibe-code-demo')} className="block text-emerald-400 hover:text-emerald-300 transition-colors">
+              Vibe-Code Security Demo
             </button>
             <button type="button" onClick={() => handleNav('promo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
               Promo Video (30s)

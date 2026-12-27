@@ -18,6 +18,7 @@ import {
   Radar,
   Settings,
   ShieldCheck,
+  Wrench,
   X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -34,6 +35,7 @@ export type DashboardRoute =
   | 'agentshield'
   | 'codit-audit'
   | 'cloudguard-ai'
+  | 'vibe-code'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
@@ -59,11 +61,12 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   agentshield: 'AgentShield AI',
   'codit-audit': 'Codit Audit',
   'cloudguard-ai': 'CloudGuard AI',
+  'vibe-code': 'Vibe-Code Maintenance & Security',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
   reports: 'Reports & Export',
-  settings: 'Profile & Subscription',
+  settings: 'Settings & Billing',
   security: 'Enterprise Security',
   admin: 'Admin Console',
 };
@@ -122,6 +125,7 @@ export function DashboardLayout({
         { id: 'agentshield', label: 'AgentShield AI', icon: Cpu },
         { id: 'codit-audit', label: 'Codit Audit', icon: Code2 },
         { id: 'cloudguard-ai', label: 'CloudGuard AI', icon: Cloud },
+        { id: 'vibe-code', label: 'Vibe-Code Security', icon: Wrench },
       ],
     },
     {
@@ -146,7 +150,7 @@ export function DashboardLayout({
     {
       label: 'Account',
       items: [
-        { id: 'settings', label: 'Billing & Profile', icon: Settings },
+        { id: 'settings', label: 'Settings & Billing', icon: Settings },
         { id: 'security', label: 'Security Center', icon: KeyRound },
         ...(isAdmin ? [{ id: 'admin' as DashboardRoute, label: 'Admin Panel', icon: ShieldCheck }] : []),
       ],
@@ -164,7 +168,7 @@ export function DashboardLayout({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#070e1c] border-r border-[#16243d]">
+    <div className="flex flex-col h-full bg-[#321c12] border-r border-[#5a3727]">
       <div className="h-16 px-5 flex items-center justify-between border-b border-[#16243d] shrink-0">
         <motion.button
           type="button"
@@ -274,7 +278,7 @@ export function DashboardLayout({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#050a14] text-slate-100">
+    <div className="min-h-screen flex bg-[#2b1810] text-slate-100">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -294,7 +298,7 @@ export function DashboardLayout({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 bg-[#050a14]/90 backdrop-blur-md border-b border-[#16243d] px-4 lg:px-8 flex items-center justify-between gap-4 no-print">
+        <header className="sticky top-0 z-30 h-16 bg-[#2b1810]/90 backdrop-blur-md border-b border-[#5a3727] px-4 lg:px-8 flex items-center justify-between gap-4 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

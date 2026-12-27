@@ -98,6 +98,10 @@ async function probeFirestoreRestReason(projectId: string, databaseId: string): 
       apiMessage = text.slice(0, 200);
     }
     if (res.ok) return null;
+    // Document-level 404 means the database EXISTS and IS reachable (e.g. Test Mode or public read)
+    if (res.status === 404 && /document\s+["']?[^"']+["']?\s+not found/i.test(apiMessage)) {
+      return null;
+    }
     // Security-rules denial means the database EXISTS and IS reachable via HTTPS
     if (res.status === 403 && /missing or insufficient permissions/i.test(apiMessage)) {
       return 'REACHABLE_RULES_DENIED';

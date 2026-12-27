@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, ShieldAlert } from 'lucide-react';
-import { AGENT_SHIELD_DISCLAIMER, AGENT_SHIELD_PLANS } from '../../shared/agentShield';
+import { RefreshCw, ShieldAlert, FlaskConical, KeyRound } from 'lucide-react';
+import { AGENT_SHIELD_DISCLAIMER, getAgentShieldPlan } from '../../shared/agentShield';
 import { AgentShieldInventoryTab } from '../components/agentshield/AgentShieldInventoryTab';
 import {
   AgentShieldAlertsTab,
@@ -9,6 +9,7 @@ import {
 } from '../components/agentshield/AgentShieldOpsTabs';
 import { AgentShieldOverviewTab } from '../components/agentshield/AgentShieldOverviewTab';
 import { AgentShieldScannerTab } from '../components/agentshield/AgentShieldScannerTab';
+import { ConnectAgentModal } from '../components/agentshield/ConnectAgentModal';
 import { useAuth } from '../contexts/AuthContext';
 import {
   ensureAgentShieldSubscription,
@@ -69,6 +70,7 @@ export function AgentShieldPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [preselectedAgentId, setPreselectedAgentId] = useState<string | null>(null);
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
 
   const [subscription, setSubscription] = useState<AgentShieldSubDoc | null>(null);
   const [agents, setAgents] = useState<AiAgentDoc[]>([]);
@@ -153,7 +155,17 @@ export function AgentShieldPage({
   const openAlertsCount = alerts.filter(
     (a) => a.status === 'open' || a.status === 'investigating',
   ).length;
-  const activePlan = AGENT_SHIELD_PLANS[subscription?.planId ?? 'free'];
+  const activePlan = getAgentShieldPlan(subscription?.planId ?? 'free');
+
+  const handleOpenSandbox = () => {
+    selectTab('overview');
+    window.setTimeout(() => {
+      document.getElementById('agentshield-threat-sandbox')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 60);
+  };
 
   return (
     <div className="space-y-6">
@@ -171,6 +183,22 @@ export function AgentShieldPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setConnectModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white rounded-md cursor-pointer whitespace-nowrap"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>Connect New Agent</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenSandbox}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#0f1a2e] hover:bg-[#172846] text-cyan-300 border border-cyan-500/40 rounded-md cursor-pointer whitespace-nowrap"
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            <span>Try Sandbox</span>
+          </button>
           <div className="inline-flex bg-[#070e1c] border border-[#1e304d] rounded-md p-0.5 text-xs">
             <button
               type="button"
@@ -275,6 +303,8 @@ export function AgentShieldPage({
         <AgentShieldOverviewTab
           demoMode={demoMode}
           loading={loading}
+          uid={user.uid}
+          userEmail={user.email || 'unknown@cyberguard.local'}
           subscription={subscription}
           agents={agents}
           scans={scans}
@@ -293,6 +323,7 @@ export function AgentShieldPage({
           getToken={getIdToken}
           onRefresh={loadAll}
           onScanAgent={handleScanAgent}
+          onConnectAgent={() => setConnectModalOpen(true)}
         />
       )}
 
@@ -350,6 +381,17 @@ export function AgentShieldPage({
       <p className="text-[11px] text-slate-500 leading-relaxed pt-2 border-t border-[#16243d]">
         {AGENT_SHIELD_DISCLAIMER}
       </p>
+
+      <ConnectAgentModal
+        open={connectModalOpen}
+        uid={user.uid}
+        userEmail={user.email || 'unknown@cyberguard.local'}
+        planId={subscription?.planId ?? 'free'}
+        currentAgentCount={agents.length}
+        maxAgents={subscription?.maxAgents ?? activePlan.maxAgents}
+        onClose={() => setConnectModalOpen(false)}
+        onCreated={() => void loadAll()}
+      />
     </div>
   );
 }

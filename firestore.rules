@@ -2091,5 +2091,295 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update, delete: if false;
     }
+
+    // ---------- Vibe-Code Maintenance & Security ----------
+    function isValidVibeCodeSub(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
+          'maxProjects', 'monthlyScanLimit', 'maxLinesPerScan', 'maxSeats',
+          'freeTrialClaimed', 'periodKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
+          'maxProjects', 'monthlyScanLimit', 'maxLinesPerScan', 'maxSeats',
+          'freeTrialClaimed', 'freeTrialEmailHash', 'periodKey', 'lastPaymentId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['free', 'starter', 'professional', 'enterprise']
+        && data.billingCycle is string && data.billingCycle in ['monthly', 'yearly']
+        && data.status is string && data.status in ['active', 'trial_exhausted', 'past_due', 'canceled', 'refunded']
+        && data.maxProjects is int && data.maxProjects >= -1 && data.maxProjects <= 10000
+        && data.monthlyScanLimit is int && data.monthlyScanLimit >= -1 && data.monthlyScanLimit <= 1000000
+        && data.maxLinesPerScan is int && data.maxLinesPerScan >= -1 && data.maxLinesPerScan <= 100000000
+        && data.maxSeats is int && data.maxSeats >= -1 && data.maxSeats <= 10000
+        && data.freeTrialClaimed is bool
+        && (!('freeTrialEmailHash' in data) || isValidSha256(data.freeTrialEmailHash))
+        && data.periodKey is string && data.periodKey.size() == 7 && data.periodKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && (!('lastPaymentId' in data) || isValidId(data.lastPaymentId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVibeCodePayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'amountUsd',
+          'receiverEmail', 'transactionId', 'txHash', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'amountUsd',
+          'receiverEmail', 'transactionId', 'txHash', 'notes', 'status',
+          'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.planId is string && data.planId in ['starter', 'professional', 'enterprise']
+        && data.billingCycle is string && data.billingCycle in ['monthly', 'yearly']
+        && (
+          (data.billingCycle == 'monthly' && (
+            (data.planId == 'starter' && data.amountUsd == 19) ||
+            (data.planId == 'professional' && data.amountUsd == 49) ||
+            (data.planId == 'enterprise' && data.amountUsd == 199)
+          )) ||
+          (data.billingCycle == 'yearly' && (
+            (data.planId == 'starter' && data.amountUsd == 180) ||
+            (data.planId == 'professional' && data.amountUsd == 468) ||
+            (data.planId == 'enterprise' && data.amountUsd == 1908)
+          ))
+        )
+        && data.receiverEmail is string && data.receiverEmail == 'mdniloyparves76@gmail.com'
+        && data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 64 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSha256(data.txHash)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254))
+        && data.status is string && data.status in ['pending_verification', 'approved', 'rejected', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVibeCodeAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'eventType', 'targetResource', 'details', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.eventType is string && data.eventType in [
+          'vibecode_scan_executed',
+          'vibecode_file_scanned',
+          'vibecode_zip_verified',
+          'vibecode_repo_validated',
+          'vibecode_patch_applied',
+          'vibecode_batch_patch_applied',
+          'vibecode_free_trial_claimed',
+          'vibecode_payment_submitted',
+          'vibecode_payment_approved',
+          'vibecode_payment_rejected',
+          'vibecode_payment_refunded',
+          'vibecode_subscription_updated'
+        ]
+        && data.targetResource is string && data.targetResource.size() <= 200
+        && data.details is string && data.details.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    match /vibecode_subscriptions/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && (
+        (isOwner(userId)
+          && isValidVibeCodeSub(incoming(), userId)
+          && request.auth.token.email is string
+          && incoming().userEmail == request.auth.token.email.lower()
+          && incoming().planId == 'free'
+          && incoming().status == 'active'
+          && incoming().maxProjects == 1
+          && incoming().monthlyScanLimit == 3
+          && incoming().maxLinesPerScan == 5000
+          && incoming().maxSeats == 1
+          && incoming().freeTrialClaimed == true
+          && 'freeTrialEmailHash' in incoming()
+          && isOwnEmailHash(incoming().freeTrialEmailHash)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && !exists(/databases/$(database)/documents/vibecode_trial_claims/$(userId))
+          && !exists(/databases/$(database)/documents/vibecode_email_claims/$(incoming().freeTrialEmailHash))
+          && existsAfter(/databases/$(database)/documents/vibecode_trial_claims/$(userId))
+          && existsAfter(/databases/$(database)/documents/vibecode_email_claims/$(incoming().freeTrialEmailHash))
+          && getAfter(/databases/$(database)/documents/vibecode_trial_claims/$(userId)).data.emailHash == incoming().freeTrialEmailHash
+          && getAfter(/databases/$(database)/documents/vibecode_email_claims/$(incoming().freeTrialEmailHash)).data.ownerId == userId)
+        || (isAdmin()
+          && isValidVibeCodeSub(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time)
+      );
+      allow update: if isValidId(userId) && isAdmin()
+        && isValidVibeCodeSub(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'planId', 'billingCycle', 'status', 'maxProjects',
+          'monthlyScanLimit', 'maxLinesPerScan', 'maxSeats',
+          'periodKey', 'lastPaymentId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /vibecode_trial_claims/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidCoditAuditTrialClaim(incoming(), userId)
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(incoming().emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/vibecode_trial_claims/$(userId))
+        && !exists(/databases/$(database)/documents/vibecode_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/vibecode_email_claims/$(incoming().emailHash))
+        && existsAfter(/databases/$(database)/documents/vibecode_subscriptions/$(userId))
+        && getAfter(/databases/$(database)/documents/vibecode_email_claims/$(incoming().emailHash)).data.ownerId == userId
+        && getAfter(/databases/$(database)/documents/vibecode_subscriptions/$(userId)).data.freeTrialEmailHash == incoming().emailHash;
+      allow update, delete: if false;
+    }
+
+    match /vibecode_email_claims/{emailHash} {
+      allow get: if isValidId(emailHash) && isValidSha256(emailHash) && isSignedIn() && (
+        isAdmin() || isOwnEmailHash(emailHash)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(emailHash) && isValidSha256(emailHash)
+        && isValidCoditAuditEmailClaim(incoming(), emailHash)
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().email == request.auth.token.email.lower()
+        && isOwnEmailHash(emailHash)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/vibecode_email_claims/$(emailHash))
+        && existsAfter(/databases/$(database)/documents/vibecode_trial_claims/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/vibecode_subscriptions/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/vibecode_trial_claims/$(request.auth.uid)).data.emailHash == emailHash
+        && getAfter(/databases/$(database)/documents/vibecode_subscriptions/$(request.auth.uid)).data.freeTrialEmailHash == emailHash;
+      allow update, delete: if false;
+    }
+
+    match /vibecode_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isVerified()
+        && isValidVibeCodePayment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.token.email is string
+        && incoming().userEmail == request.auth.token.email.lower()
+        && incoming().status == 'pending_verification'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnTxHash(incoming().transactionId, incoming().txHash)
+        && !exists(/databases/$(database)/documents/vibecode_tx_claims/$(incoming().txHash))
+        && existsAfter(/databases/$(database)/documents/vibecode_tx_claims/$(incoming().txHash))
+        && getAfter(/databases/$(database)/documents/vibecode_tx_claims/$(incoming().txHash)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/vibecode_tx_claims/$(incoming().txHash)).data.paymentId == paymentId;
+      allow update: if isValidId(paymentId) && isAdmin()
+        && isValidVibeCodePayment(incoming())
+        && (
+          (existing().status == 'pending_verification' && incoming().status in ['approved', 'rejected']) ||
+          (existing().status == 'approved' && incoming().status == 'refunded')
+        )
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().planId == existing().planId
+        && incoming().billingCycle == existing().billingCycle
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().receiverEmail == existing().receiverEmail
+        && incoming().transactionId == existing().transactionId
+        && incoming().txHash == existing().txHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /vibecode_tx_claims/{txHash} {
+      allow get: if isValidId(txHash) && isValidSha256(txHash) && isSignedIn() && (
+        isAdmin() || (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(txHash) && isValidSha256(txHash)
+        && isValidAirtmTxClaim(incoming(), txHash)
+        && incoming().ownerId == request.auth.uid
+        && isOwnTxHash(incoming().transactionId, txHash)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/vibecode_tx_claims/$(txHash))
+        && existsAfter(/databases/$(database)/documents/vibecode_payments/$(incoming().paymentId))
+        && getAfter(/databases/$(database)/documents/vibecode_payments/$(incoming().paymentId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/vibecode_payments/$(incoming().paymentId)).data.txHash == txHash;
+      allow update, delete: if false;
+    }
+
+    match /vibecode_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isSignedIn()
+        && isValidVibeCodeAuditLog(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && request.auth.token.email is string
+        && incoming().actorEmail == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Settings Critical Security Alert Webhooks (Slack / Discord) ----------
+    function isValidAlertWebhook(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'provider', 'url', 'minSeverity',
+          'events', 'mentionTag', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'provider', 'url', 'channelLabel', 'minSeverity',
+          'events', 'mentionTag', 'enabled', 'lastTestStatus', 'lastTestCode',
+          'lastTestedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.provider is string && data.provider in ['slack', 'discord']
+        && data.url is string && data.url.size() >= 12 && data.url.size() <= 400
+        && data.url.matches('^https://(hooks\\.slack\\.com|hooks\\.slack-gov\\.com|discord\\.com|discordapp\\.com)/.*')
+        && (!('channelLabel' in data) || (data.channelLabel is string && data.channelLabel.size() <= 60))
+        && data.minSeverity is string && data.minSeverity in ['critical', 'high']
+        && data.events is list && data.events.size() >= 1 && data.events.size() <= 6
+        && data.mentionTag is string && data.mentionTag in ['none', 'here', 'channel']
+        && data.enabled is bool
+        && (!('lastTestStatus' in data) || data.lastTestStatus in ['success', 'failed'])
+        && (!('lastTestCode' in data) || data.lastTestCode == null || (data.lastTestCode is int && data.lastTestCode >= 100 && data.lastTestCode <= 599))
+        && (!('lastTestedAt' in data) || (data.lastTestedAt is string && data.lastTestedAt.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /alert_webhooks/{webhookId} {
+      allow get: if isValidId(webhookId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(webhookId) && isSignedIn()
+        && isValidAlertWebhook(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(webhookId) && isSignedIn()
+        && isValidAlertWebhook(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'minSeverity', 'events', 'mentionTag',
+          'lastTestStatus', 'lastTestCode', 'lastTestedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(webhookId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
   }
 }

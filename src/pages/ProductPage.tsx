@@ -15,6 +15,8 @@ import {
   Radar,
   Server,
   ShieldCheck,
+  Sparkles,
+  Wrench,
 } from 'lucide-react';
 import {
   AGENT_SHIELD_DISCLAIMER,
@@ -27,9 +29,15 @@ import {
   type CloudGuardPlanId,
 } from '../../shared/cloudGuard';
 import { CODIT_AUDIT_META, type CoditAuditPlanId } from '../../shared/coditAudit';
+import {
+  VIBE_CODE_META,
+  type VibeCodeBillingCycle,
+  type VibeCodePlanId,
+} from '../../shared/vibeCode';
 import { SUBSCRIPTION_PLANS, type PlanId } from '../../shared/types';
 import { CloudGuardPlansGrid } from '../components/CloudGuardPlansGrid';
 import { CoditAuditPlansGrid } from '../components/CoditAuditPlansGrid';
+import { VibeCodePlansGrid } from '../components/VibeCodePlansGrid';
 import { MotionCard, RevealBlock } from '../components/MotionGraphics';
 import type { PublicRoute } from '../components/PublicLayout';
 import { useAuth } from '../contexts/AuthContext';
@@ -41,6 +49,8 @@ interface ProductPageProps {
   onOpenCoditAudit: (planId?: CoditAuditPlanId) => void;
   onOpenCloudGuard: (planId?: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => void;
   onOpenCloudGuardDemo: () => void;
+  onOpenVibeCode: (planId?: VibeCodePlanId, cycle?: VibeCodeBillingCycle) => void;
+  onOpenVibeCodeDemo: () => void;
 }
 
 const CORE_MODULES = [
@@ -110,9 +120,12 @@ export function ProductPage({
   onOpenCoditAudit,
   onOpenCloudGuard,
   onOpenCloudGuardDemo,
+  onOpenVibeCode,
+  onOpenVibeCodeDemo,
 }: ProductPageProps) {
   const { user } = useAuth();
   const [cloudGuardCycle, setCloudGuardCycle] = useState<CloudGuardBillingCycle>('monthly');
+  const [vibeCodeCycle, setVibeCodeCycle] = useState<VibeCodeBillingCycle>('monthly');
   const corePlans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -121,15 +134,16 @@ export function ProductPage({
       <RevealBlock className="max-w-3xl space-y-5">
         <p className="text-xs font-medium text-blue-400 tracking-wide">Product Suite</p>
         <h1 className="text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.12]">
-          Four integrated security products. One unified platform.
+          Five integrated security products. One unified platform.
         </h1>
         <p className="text-base text-slate-300 leading-relaxed">
           CyberGuard AI combines human-facing threat and media verification,{' '}
           <span className="text-white font-medium">AgentShield AI</span> for autonomous AI agents,{' '}
           <span className="text-white font-medium">Codit Audit</span> for AI-powered source code
-          auditing, and <span className="text-cyan-300 font-medium">CloudGuard AI</span> for
-          continuous multi-cloud posture monitoring—under shared authentication, isolated Firestore
-          records, and Airtm billing.
+          auditing, <span className="text-cyan-300 font-medium">CloudGuard AI</span> for
+          continuous multi-cloud posture monitoring, and{' '}
+          <span className="text-emerald-300 font-medium">Vibe-Code Maintenance &amp; Security</span>{' '}
+          for AI-generated codebases—under shared authentication, isolated Firestore records, and Airtm billing.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
@@ -161,6 +175,13 @@ export function ProductPage({
           >
             <Cloud className="w-4 h-4 text-cyan-400" />
             <span>CloudGuard AI</span>
+          </a>
+          <a
+            href="#vibe-code"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0f1a2e] hover:bg-[#172846] text-emerald-200 border border-emerald-500/40 rounded-md transition-colors"
+          >
+            <Wrench className="w-4 h-4 text-emerald-400" />
+            <span>Vibe-Code Security</span>
           </a>
           <button
             type="button"
@@ -424,15 +445,77 @@ export function ProductPage({
         </p>
       </section>
 
+      {/* Product 5: Vibe-Code Maintenance & Security */}
+      <section id="vibe-code" className="space-y-8 border-t border-[#16243d] pt-14 scroll-mt-20">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-3xl space-y-3">
+            <p className="text-xs font-mono text-emerald-400">
+              PRODUCT 05 · {VIBE_CODE_META.category.toUpperCase()}
+            </p>
+            <h2 className="text-2xl lg:text-3xl font-semibold text-white tracking-tight flex items-center gap-3">
+              <Wrench className="w-7 h-7 text-emerald-400 shrink-0" />
+              <span>{VIBE_CODE_META.name}</span>
+            </h2>
+            <p className="text-sm lg:text-base text-emerald-200/90 font-medium">
+              {VIBE_CODE_META.tagline}
+            </p>
+            <p className="text-sm text-slate-300 leading-relaxed">{VIBE_CODE_META.description}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              <div className="flex items-center gap-2 text-xs text-slate-200">
+                <Code2 className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>AI Codebase Static Scanner</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-200">
+                <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>1-Click Auto-Patch Diff Viewer</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-200">
+                <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>Dependency &amp; Runtime Guard</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenVibeCodeDemo}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+            >
+              <span>Try Demo</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenVibeCode(undefined, vibeCodeCycle)}
+              className="px-5 py-2.5 text-sm font-medium bg-[#0f1a2e] hover:bg-[#172846] text-slate-100 border border-[#243859] rounded-md transition-colors cursor-pointer"
+            >
+              Open Workspace
+            </button>
+          </div>
+        </div>
+
+        <VibeCodePlansGrid
+          billingCycle={vibeCodeCycle}
+          onBillingCycleChange={setVibeCodeCycle}
+          onSelectPlan={(planId, cycle) => onOpenVibeCode(planId, cycle)}
+          onContactSales={() => onNavigate('contact')}
+        />
+
+        <p className="text-[11px] text-slate-500 leading-relaxed pt-2">
+          {VIBE_CODE_META.disclaimer} Paid tiers are verified via Airtm (
+          <span className="font-mono text-slate-300">mdniloyparves76@gmail.com</span>).
+        </p>
+      </section>
+
       {/* Bottom CTA */}
       <section className="bg-[#0a1222] border border-[#1e304d] rounded-lg p-8 md:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="max-w-xl space-y-2">
           <h2 className="text-2xl font-semibold text-white">
-            Ready to inspect links, media, AI agents, source code, and multi-cloud posture in one workspace?
+            Ready to inspect links, media, AI agents, source code, cloud posture, and AI-built apps in one workspace?
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Create a free account to explore CyberGuard AI, AgentShield AI, Codit Audit, and
-            CloudGuard AI with persistent history, honest detection boundaries, and clear audit logs.
+            Create a free account to explore CyberGuard AI, AgentShield AI, Codit Audit,
+            CloudGuard AI, and Vibe-Code Maintenance &amp; Security with persistent history and clear audit logs.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">

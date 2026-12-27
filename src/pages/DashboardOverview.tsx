@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowRight, Cloud, Code2, Cpu, Film, Image as ImageIcon, Link2, MailWarning } from 'lucide-react';
+import { ArrowRight, Cloud, Code2, Cpu, Film, Image as ImageIcon, Link2, MailWarning, Wrench } from 'lucide-react';
 import { GlobalThreatMap } from '../components/GlobalThreatMap';
 import { engineStatusLabel, RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
@@ -163,7 +163,7 @@ export function DashboardOverview({ onNavigate }: { onNavigate: (route: Dashboar
       </div>
 
       {/* Integrated SaaS Products */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-[#0a1222] border border-[#1a2b47] rounded-lg px-6 py-4 flex flex-col justify-between gap-4">
           <div className="flex items-start gap-3">
             <Cpu className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
@@ -220,6 +220,26 @@ export function DashboardOverview({ onNavigate }: { onNavigate: (route: Dashboar
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer whitespace-nowrap self-start"
           >
             <span>Open CloudGuard AI</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="bg-[#0a1222] border border-emerald-500/35 rounded-lg px-6 py-4 flex flex-col justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Wrench className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-semibold text-white">Vibe-Code Maintenance &amp; Security</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Audit AI-generated codebases for secrets, SQLi, XSS, and RLS gaps with 1-click auto-patching and runtime guard.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('vibe-code')}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-md cursor-pointer whitespace-nowrap self-start"
+          >
+            <span>Open Vibe-Code</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

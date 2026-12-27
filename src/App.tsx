@@ -8,6 +8,7 @@ import { PublicLayout, type PublicRoute } from './components/PublicLayout';
 import { SubscriptionCheckoutModal } from './components/SubscriptionCheckoutModal';
 import type { CloudGuardBillingCycle, CloudGuardPlanId } from '../shared/cloudGuard';
 import type { CoditAuditPlanId } from '../shared/coditAudit';
+import type { VibeCodeBillingCycle, VibeCodePlanId } from '../shared/vibeCode';
 import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
@@ -41,6 +42,8 @@ import { SecurityCenterPage } from './pages/SecurityCenterPage';
 import { SettingsBillingPage } from './pages/SettingsBillingPage';
 import { ThreatCenterPage } from './pages/ThreatCenterPage';
 import { UrlScannerPage } from './pages/UrlScannerPage';
+import { VibeCodeDemoPage } from './pages/VibeCodeDemoPage';
+import { VibeCodePage } from './pages/VibeCodePage';
 
 import {
   buildDashboardPath,
@@ -89,6 +92,8 @@ function AppRouter() {
   const [pendingCoditPlan, setPendingCoditPlan] = useState<CoditAuditPlanId | null>(null);
   const [pendingCloudGuardPlan, setPendingCloudGuardPlan] = useState<CloudGuardPlanId | null>(null);
   const [pendingCloudGuardCycle, setPendingCloudGuardCycle] = useState<CloudGuardBillingCycle | null>(null);
+  const [pendingVibeCodePlan, setPendingVibeCodePlan] = useState<VibeCodePlanId | null>(null);
+  const [pendingVibeCodeCycle, setPendingVibeCodeCycle] = useState<VibeCodeBillingCycle | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
 
   const openCheckout = (plan: PlanId = 'pro') => {
@@ -273,6 +278,30 @@ function AppRouter() {
     pushUrl(buildPublicPath('cloudguard-demo'));
   };
 
+  const openVibeCode = (planId?: VibeCodePlanId, cycle?: VibeCodeBillingCycle) => {
+    if (planId) {
+      setPendingVibeCodePlan(planId);
+    }
+    if (cycle) {
+      setPendingVibeCodeCycle(cycle);
+    }
+    if (user) {
+      navigateDashboard('vibe-code');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'vibe-code', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openVibeCodeDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('vibe-code-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('vibe-code-demo'));
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#050a14] text-slate-300 flex items-center justify-center">
@@ -368,6 +397,28 @@ function AppRouter() {
               }}
             />
           )}
+          {dashboardRoute === 'vibe-code' && (
+            <VibeCodePage
+              initialPlan={pendingVibeCodePlan}
+              initialCycle={pendingVibeCodeCycle}
+              onConsumeInitialPlan={() => {
+                setPendingVibeCodePlan(null);
+                setPendingVibeCodeCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('vibe-code-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('vibe-code-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -395,6 +446,7 @@ function AppRouter() {
       onOpenAgentShield={openAgentShield}
       onOpenCoditAudit={() => openCoditAudit()}
       onOpenCloudGuard={() => openCloudGuardAI()}
+      onOpenVibeCode={() => openVibeCode()}
     >
       <PageTransition transitionKey={`pub-${publicRoute}`}>
         {publicRoute === 'home' && (
@@ -406,6 +458,8 @@ function AppRouter() {
             onOpenCoditAudit={openCoditAudit}
             onOpenCloudGuard={openCloudGuardAI}
             onOpenCloudGuardDemo={openCloudGuardDemo}
+            onOpenVibeCode={openVibeCode}
+            onOpenVibeCodeDemo={openVibeCodeDemo}
           />
         )}
         {publicRoute === 'product' && (
@@ -416,12 +470,20 @@ function AppRouter() {
             onOpenCoditAudit={openCoditAudit}
             onOpenCloudGuard={openCloudGuardAI}
             onOpenCloudGuardDemo={openCloudGuardDemo}
+            onOpenVibeCode={openVibeCode}
+            onOpenVibeCodeDemo={openVibeCodeDemo}
           />
         )}
         {publicRoute === 'cloudguard-demo' && (
           <CloudGuardDemoPage
             onSelectPlan={(planId, cycle) => openCloudGuardAI(planId, cycle)}
             onBackToProducts={() => navigatePublic('product')}
+          />
+        )}
+        {publicRoute === 'vibe-code-demo' && (
+          <VibeCodeDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openVibeCode(planId, cycle)}
           />
         )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
@@ -432,6 +494,8 @@ function AppRouter() {
             onOpenCoditAudit={openCoditAudit}
             onOpenCloudGuard={openCloudGuardAI}
             onOpenCloudGuardDemo={openCloudGuardDemo}
+            onOpenVibeCode={openVibeCode}
+            onOpenVibeCodeDemo={openVibeCodeDemo}
           />
         )}
         {publicRoute === 'about' && <AboutPage />}

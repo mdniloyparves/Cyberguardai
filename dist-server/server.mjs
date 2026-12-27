@@ -1,6 +1,6 @@
 // server.ts
 import "dotenv/config";
-import crypto11 from "crypto";
+import crypto12 from "crypto";
 import fs5 from "fs";
 import path6 from "path";
 import express from "express";
@@ -1262,11 +1262,314 @@ async function dispatchCoditAuditTestWebhook(params) {
   }
 }
 
+// shared/alertWebhooks.ts
+var ALERT_WEBHOOK_EVENTS = [
+  {
+    id: "critical_url_threat",
+    label: "Critical URL & Phishing Threats",
+    description: "Malicious URLs, credential-harvesting lures, and high-risk phishing detections."
+  },
+  {
+    id: "critical_malware_flag",
+    label: "Malware Static Flags",
+    description: "High-risk file hashes and suspicious structural indicators from static analysis."
+  },
+  {
+    id: "critical_cloud_misconfig",
+    label: "CloudGuard AI Misconfigurations",
+    description: "Public storage buckets, over-permissive IAM roles, and unencrypted databases."
+  },
+  {
+    id: "critical_code_vulnerability",
+    label: "Code & Vibe-Code Vulnerabilities",
+    description: "Exposed secrets, SQL injection, open RLS policies, and remote code execution risks."
+  },
+  {
+    id: "critical_agent_injection",
+    label: "AgentShield Prompt Injections",
+    description: "Unauthorized tool access attempts, prompt injections, and secret/PII leakage."
+  },
+  {
+    id: "account_security_event",
+    label: "Account Security Events",
+    description: "API key creations, revocations, MFA changes, and administrative overrides."
+  }
+];
+var ALERT_WEBHOOK_EVENT_IDS = ALERT_WEBHOOK_EVENTS.map(
+  (e) => e.id
+);
+var ALERT_WEBHOOK_LIMITS = {
+  maxPerUser: 10,
+  maxNameLength: 80,
+  maxUrlLength: 400,
+  maxChannelLabelLength: 60
+};
+var SLACK_ALLOWED_HOSTS = /* @__PURE__ */ new Set(["hooks.slack.com", "hooks.slack-gov.com"]);
+var DISCORD_ALLOWED_HOSTS = /* @__PURE__ */ new Set(["discord.com", "discordapp.com"]);
+function validateAlertWebhookUrl(rawUrl, provider) {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "Webhook URL is required." };
+  }
+  if (trimmed.length > ALERT_WEBHOOK_LIMITS.maxUrlLength) {
+    return {
+      ok: false,
+      error: `Webhook URL must be ${ALERT_WEBHOOK_LIMITS.maxUrlLength} characters or fewer.`
+    };
+  }
+  if (/[\s\r\n]/.test(trimmed)) {
+    return { ok: false, error: "Webhook URL cannot contain spaces or newline characters." };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "Enter a valid HTTPS webhook URL." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Only HTTPS webhook URLs are allowed." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Webhook URLs must not include embedded credentials." };
+  }
+  if (parsed.port && parsed.port !== "443") {
+    return { ok: false, error: "Custom ports are not permitted for Slack or Discord webhooks." };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (provider === "slack") {
+    if (!SLACK_ALLOWED_HOSTS.has(host)) {
+      return {
+        ok: false,
+        error: "Slack webhook URL must use https://hooks.slack.com/services/..."
+      };
+    }
+    if (!/^\/services\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+/.test(parsed.pathname)) {
+      return {
+        ok: false,
+        error: "Slack webhook path must match /services/T.../B.../..."
+      };
+    }
+  } else {
+    if (!DISCORD_ALLOWED_HOSTS.has(host)) {
+      return {
+        ok: false,
+        error: "Discord webhook URL must use https://discord.com/api/webhooks/..."
+      };
+    }
+    if (!/^\/api(?:\/v\d+)?\/webhooks\/\d{10,25}\/[A-Za-z0-9_-]{16,}/.test(parsed.pathname)) {
+      return {
+        ok: false,
+        error: "Discord webhook path must match /api/webhooks/<id>/<token>."
+      };
+    }
+  }
+  const normalized = `${parsed.origin}${parsed.pathname}${parsed.search}`;
+  return { ok: true, normalized, hostname: host };
+}
+function buildSlackAlertPayload(input) {
+  const timestamp = input.timestampIso || (/* @__PURE__ */ new Date()).toISOString();
+  const mentionPrefix = input.mentionTag === "channel" ? "<!channel> " : input.mentionTag === "here" ? "<!here> " : "";
+  const color = input.severity === "critical" ? "#ef4444" : "#f59e0b";
+  const severityLabel = input.severity === "critical" ? "CRITICAL" : "HIGH";
+  return {
+    text: `${mentionPrefix}[${severityLabel}] ${input.title}`,
+    attachments: [
+      {
+        color,
+        fallback: `[${severityLabel}] ${input.title} \u2014 ${input.summary}`,
+        blocks: [
+          {
+            type: "header",
+            text: {
+              type: "plain_text",
+              text: `${severityLabel}: ${input.title.slice(0, 140)}`,
+              emoji: false
+            }
+          },
+          {
+            type: "section",
+            text: {
+              type: "mrkdwn",
+              text: `${mentionPrefix}${input.summary.slice(0, 600)}`
+            }
+          },
+          {
+            type: "context",
+            elements: [
+              {
+                type: "mrkdwn",
+                text: `*Source:* ${input.source}  |  *Event:* \`${input.eventId}\`  |  *Time:* ${timestamp}`
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+}
+function buildDiscordAlertPayload(input) {
+  const timestamp = input.timestampIso || (/* @__PURE__ */ new Date()).toISOString();
+  const content = input.mentionTag === "channel" ? "@everyone" : input.mentionTag === "here" ? "@here" : void 0;
+  const color = input.severity === "critical" ? 15680580 : 16096779;
+  const severityLabel = input.severity === "critical" ? "CRITICAL" : "HIGH";
+  return {
+    ...content ? { content } : {},
+    username: "CyberGuard AI Alerts",
+    allowed_mentions: {
+      parse: input.mentionTag === "none" || !input.mentionTag ? [] : ["everyone"]
+    },
+    embeds: [
+      {
+        title: `[${severityLabel}] ${input.title.slice(0, 200)}`,
+        description: input.summary.slice(0, 1e3),
+        color,
+        fields: [
+          { name: "Severity", value: severityLabel, inline: true },
+          { name: "Source", value: input.source.slice(0, 100), inline: true },
+          { name: "Event", value: `\`${input.eventId}\``, inline: true },
+          ...input.actorEmail ? [{ name: "Triggered By", value: input.actorEmail.slice(0, 120), inline: true }] : []
+        ],
+        footer: { text: "CyberGuard AI Automated Security Alerts" },
+        timestamp
+      }
+    ]
+  };
+}
+
+// server/alertWebhooks.ts
+import crypto5 from "node:crypto";
+import dns2 from "node:dns/promises";
+import net2 from "node:net";
+function isPrivateOrReservedIp2(ip) {
+  const version = net2.isIP(ip);
+  if (version === 4) {
+    const parts = ip.split(".").map((p) => Number.parseInt(p, 10));
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (version === 6) {
+    const lower = ip.toLowerCase();
+    if (lower === "::" || lower === "::1") return true;
+    if (lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")) return true;
+    if (lower.startsWith("::ffff:")) {
+      const mapped = lower.slice(7);
+      if (net2.isIP(mapped) === 4) return isPrivateOrReservedIp2(mapped);
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+async function assertSafeAlertWebhookTarget(rawUrl, provider) {
+  const staticCheck = validateAlertWebhookUrl(rawUrl, provider);
+  if (!staticCheck.ok) {
+    return { ok: false, error: staticCheck.error };
+  }
+  const hostname = staticCheck.hostname;
+  if (net2.isIP(hostname) !== 0) {
+    return { ok: false, error: "Direct IP addresses are not permitted for Slack or Discord webhooks." };
+  }
+  try {
+    const records = await dns2.lookup(hostname, { all: true, verbatim: true });
+    if (!records || records.length === 0) {
+      return { ok: false, error: `Could not resolve webhook host "${hostname}".` };
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp2(rec.address)) {
+        return {
+          ok: false,
+          error: `Webhook host "${hostname}" resolved to a restricted network address and was blocked.`
+        };
+      }
+    }
+  } catch {
+    return { ok: false, error: `DNS lookup failed for webhook host "${hostname}".` };
+  }
+  return { ok: true, url: staticCheck.normalized, hostname };
+}
+async function dispatchAlertWebhookTest(params) {
+  const deliveryId = `alert_test_${crypto5.randomBytes(6).toString("hex")}`;
+  const target = await assertSafeAlertWebhookTarget(params.url, params.provider);
+  if (!target.ok) {
+    return {
+      ok: false,
+      deliveryId,
+      statusCode: null,
+      latencyMs: 0,
+      message: target.error
+    };
+  }
+  const timestampIso = (/* @__PURE__ */ new Date()).toISOString();
+  const sampleEvent = params.events[0] || "critical_url_threat";
+  const payloadInput = {
+    title: `Test Alert \u2014 ${params.webhookName.slice(0, 80)}`,
+    severity: params.minSeverity,
+    source: "CyberGuard AI Settings",
+    summary: "Your automated security alert webhook is connected and verified. Future critical detections matching your selected events will be delivered to this channel.",
+    eventId: sampleEvent,
+    actorEmail: params.actorEmail,
+    mentionTag: params.mentionTag ?? "none",
+    timestampIso
+  };
+  const body = JSON.stringify(
+    params.provider === "slack" ? buildSlackAlertPayload(payloadInput) : buildDiscordAlertPayload(payloadInput)
+  );
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(target.url, {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "CyberGuardAI-Alerts/1.0"
+      },
+      body,
+      signal: AbortSignal.timeout(6e3)
+    });
+    const latencyMs = Date.now() - startedAt;
+    if (res.status >= 300 && res.status < 400) {
+      return {
+        ok: false,
+        deliveryId,
+        statusCode: res.status,
+        latencyMs,
+        message: `Endpoint returned a redirect (HTTP ${res.status}). Redirects are disabled for security\u2014use the direct webhook URL.`
+      };
+    }
+    const ok = res.status >= 200 && res.status < 300;
+    const providerLabel = params.provider === "slack" ? "Slack" : "Discord";
+    return {
+      ok,
+      deliveryId,
+      statusCode: res.status,
+      latencyMs,
+      message: ok ? `Test alert sent to ${providerLabel} (HTTP ${res.status} in ${latencyMs}ms).` : `${providerLabel} rejected the request (HTTP ${res.status} ${res.statusText || ""}). Double-check the webhook URL.`
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    const message = err instanceof Error && err.name === "TimeoutError" ? "Webhook delivery timed out after 6 seconds." : "Unable to reach the webhook endpoint from the server.";
+    return {
+      ok: false,
+      deliveryId,
+      statusCode: null,
+      latencyMs,
+      message
+    };
+  }
+}
+
 // server/contactSecurity.ts
-import crypto5 from "crypto";
-import dns2 from "node:dns";
+import crypto6 from "crypto";
+import dns3 from "node:dns";
 import https from "node:https";
-import net2 from "net";
+import net3 from "net";
 import { z } from "zod";
 
 // shared/types.ts
@@ -1365,7 +1668,7 @@ var SUBSCRIPTION_PLANS = {
 };
 
 // server/contactSecurity.ts
-var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto5.randomBytes(32).toString("hex");
+var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto6.randomBytes(32).toString("hex");
 var CHALLENGE_TTL_MS = 2 * 60 * 60 * 1e3;
 var MIN_HUMAN_SUBMIT_MS = 2500;
 var RECEIPT_TTL_MS = 10 * 60 * 1e3;
@@ -1400,10 +1703,10 @@ function pruneReceipts(now) {
   }
 }
 function signPayload(payloadB64) {
-  return crypto5.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
+  return crypto6.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
 }
 function sha256Hex(input) {
-  return crypto5.createHash("sha256").update(input, "utf8").digest("hex");
+  return crypto6.createHash("sha256").update(input, "utf8").digest("hex");
 }
 function getContactEnvConfig() {
   const turnstileSiteKey = (process.env.VITE_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || "").trim();
@@ -1501,8 +1804,8 @@ function extractEmbeddedIpv4FromIpv6(ip) {
 function isBlockedIpAddress(rawIp) {
   const host = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   if (!host) return true;
-  const canonicalV4 = net2.isIP(host) === 4 ? host : parseNonCanonicalIpv4(host);
-  if (canonicalV4 && net2.isIP(canonicalV4) === 4) {
+  const canonicalV4 = net3.isIP(host) === 4 ? host : parseNonCanonicalIpv4(host);
+  if (canonicalV4 && net3.isIP(canonicalV4) === 4) {
     const parts = canonicalV4.split(".").map(Number);
     if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
     if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
@@ -1516,7 +1819,7 @@ function isBlockedIpAddress(rawIp) {
     if (parts[0] >= 224) return true;
     return false;
   }
-  if (net2.isIP(host) === 6) {
+  if (net3.isIP(host) === 6) {
     if (host === "::" || host === "::1") return true;
     if (host.startsWith("fc") || host.startsWith("fd")) return true;
     if (/^fe[89ab][0-9a-f]?:/.test(host)) return true;
@@ -1537,7 +1840,7 @@ function isPrivateOrBlockedHost(hostname) {
   if (host === "localhost" || host === "metadata" || host === "metadata.google.internal" || host === "metadata.goog" || host === "instance-data" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".invalid")) {
     return true;
   }
-  if (net2.isIP(host) !== 0) {
+  if (net3.isIP(host) !== 0) {
     return isBlockedIpAddress(host);
   }
   const nonCanonical = parseNonCanonicalIpv4(host);
@@ -1558,13 +1861,13 @@ function isValidSafeWebhookUrl(raw) {
     return false;
   }
 }
-async function validateWebhookDestinationWithDns(raw, lookupFn = dns2.promises.lookup) {
+async function validateWebhookDestinationWithDns(raw, lookupFn = dns3.promises.lookup) {
   if (!isValidSafeWebhookUrl(raw)) {
     return { ok: false, reason: "Webhook URL failed HTTPS/host safety validation." };
   }
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const ipVer = net2.isIP(host);
+  const ipVer = net3.isIP(host);
   if (ipVer === 4 || ipVer === 6) {
     if (isBlockedIpAddress(host)) {
       return { ok: false, reason: "Webhook IP address is blocked." };
@@ -1640,7 +1943,7 @@ function issueContactChallengeToken() {
     JSON.stringify({
       typ: "contact_challenge",
       iat: Date.now(),
-      nonce: crypto5.randomBytes(16).toString("hex")
+      nonce: crypto6.randomBytes(16).toString("hex")
     }),
     "utf8"
   ).toString("base64url");
@@ -1874,8 +2177,8 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
     if (!jwk || !jwk.n || !jwk.e) {
       return { ok: false, error: "App Check signing key not recognized." };
     }
-    const pubKey = crypto5.createPublicKey({ key: jwk, format: "jwk" });
-    const verifier = crypto5.createVerify("RSA-SHA256");
+    const pubKey = crypto6.createPublicKey({ key: jwk, format: "jwk" });
+    const verifier = crypto6.createVerify("RSA-SHA256");
     verifier.update(`${headerB64}.${payloadB64}`);
     verifier.end();
     if (!verifier.verify(pubKey, Buffer.from(sigB64, "base64url"))) {
@@ -1899,12 +2202,12 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
   }
 }
 function generateInquiryId() {
-  return `inq_${crypto5.randomBytes(12).toString("hex")}`;
+  return `inq_${crypto6.randomBytes(12).toString("hex")}`;
 }
 function issueSubmissionReceipt(params) {
   const now = Date.now();
   pruneReceipts(now);
-  const receiptId = crypto5.randomBytes(18).toString("base64url");
+  const receiptId = crypto6.randomBytes(18).toString("base64url");
   const receipt = {
     ...params,
     expiresAt: now + RECEIPT_TTL_MS,
@@ -3071,7 +3374,7 @@ import fs3 from "fs";
 import path4 from "path";
 
 // server/billing.ts
-import crypto6 from "crypto";
+import crypto7 from "crypto";
 
 // shared/scanQuotaPolicy.ts
 var PERIOD_KEY_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
@@ -3265,7 +3568,7 @@ var processedEventIds = /* @__PURE__ */ new Map();
 var processedTransactionIds = /* @__PURE__ */ new Map();
 var notifiedAirtmTxHashes = /* @__PURE__ */ new Map();
 var billingEventLog = [];
-var ephemeralSigningKey = crypto6.randomBytes(32);
+var ephemeralSigningKey = crypto7.randomBytes(32);
 function getWebhookSecret() {
   const raw = (process.env.PAYMENT_PROVIDER_WEBHOOK_SECRET || "").trim();
   if (!raw || raw.length < MIN_SECRET_LENGTH || raw.startsWith("REPLACE_")) {
@@ -3279,7 +3582,7 @@ function isBillingWebhookConfigured() {
 function getReceiptSigningKey() {
   const secret = getWebhookSecret();
   if (secret) {
-    return crypto6.createHash("sha256").update(`receipt:${secret}`).digest();
+    return crypto7.createHash("sha256").update(`receipt:${secret}`).digest();
   }
   return ephemeralSigningKey;
 }
@@ -3329,10 +3632,10 @@ function verifyWebhookSignature(rawBody, signatureHeader, nowMs = Date.now()) {
     return { ok: false, status: 401, error: "Webhook signature timestamp outside replay window." };
   }
   const expectedPayload = Buffer.concat([Buffer.from(`${timestampSec}.`, "utf8"), rawBody]);
-  const expectedHex = crypto6.createHmac("sha256", secret).update(expectedPayload).digest("hex");
+  const expectedHex = crypto7.createHmac("sha256", secret).update(expectedPayload).digest("hex");
   const expectedBuf = Buffer.from(expectedHex, "hex");
   const providedBuf = Buffer.from(sigHex.toLowerCase(), "hex");
-  if (expectedBuf.length !== providedBuf.length || !crypto6.timingSafeEqual(expectedBuf, providedBuf)) {
+  if (expectedBuf.length !== providedBuf.length || !crypto7.timingSafeEqual(expectedBuf, providedBuf)) {
     return { ok: false, status: 401, error: "Invalid webhook signature." };
   }
   return { ok: true, status: 200, timestamp: timestampSec };
@@ -3410,7 +3713,7 @@ function parseBillingWebhookPayload(raw) {
   };
 }
 function issueSignedBillingReceipt(params) {
-  const receiptId = `rcpt_${crypto6.randomBytes(12).toString("hex")}`;
+  const receiptId = `rcpt_${crypto7.randomBytes(12).toString("hex")}`;
   const issuedAt = (/* @__PURE__ */ new Date()).toISOString();
   const canonical = JSON.stringify({
     receiptId,
@@ -3425,7 +3728,7 @@ function issueSignedBillingReceipt(params) {
     cancelAtPeriodEnd: params.cancelAtPeriodEnd,
     issuedAt
   });
-  const signature = crypto6.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
+  const signature = crypto7.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
   return {
     receiptId,
     ...params,
@@ -3438,7 +3741,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   pruneProcessedMap(processedEventIds, nowMs);
   if (processedEventIds.has(payload.id)) {
     const rec = {
-      id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -3460,7 +3763,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const existingEventId = processedTransactionIds.get(payload.transactionId.toLowerCase());
     if (existingEventId) {
       recordBillingEvent({
-        id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3482,7 +3785,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const targetPlan = payload.planId;
     if (!targetPlan || targetPlan !== "pro" && targetPlan !== "business") {
       recordBillingEvent({
-        id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3502,7 +3805,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     if (payload.amountUsd === void 0 || !isExpectedPlanAmountUsd(targetPlan, payload.amountUsd)) {
       const expected = SUBSCRIPTION_PLANS[targetPlan].monthlyPriceUsd;
       recordBillingEvent({
-        id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -3530,7 +3833,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   });
   if (!transition.ok) {
     recordBillingEvent({
-      id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -3552,7 +3855,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     processedTransactionIds.set(payload.transactionId.toLowerCase(), payload.id);
   }
   const record = {
-    id: `evt_${crypto6.randomBytes(8).toString("hex")}`,
+    id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
     eventId: payload.id,
     eventType: payload.type,
     uid: payload.uid,
@@ -3781,7 +4084,7 @@ function sweepBillingState(nowMs = Date.now()) {
 }
 
 // server/threatIntel.ts
-import crypto7 from "crypto";
+import crypto8 from "crypto";
 var FETCH_TIMEOUT_MS = 6e3;
 var MAX_CACHE_ENTRIES = 500;
 var HIT_TTL_MS = 15 * 60 * 1e3;
@@ -3792,7 +4095,7 @@ function readEnvKey(name) {
   if (!val || val.startsWith("MY_") || val.startsWith("REPLACE_")) return "";
   return val;
 }
-function isPrivateOrReservedIp2(ip) {
+function isPrivateOrReservedIp3(ip) {
   const trimmed = ip.trim().toLowerCase();
   if (!trimmed) return true;
   if (trimmed === "localhost" || trimmed === "::1" || trimmed === "0:0:0:0:0:0:0:1") return true;
@@ -3819,7 +4122,7 @@ function isSafePublicHttpsUrl(raw) {
     if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
       return false;
     }
-    if (isPrivateOrReservedIp2(host)) return false;
+    if (isPrivateOrReservedIp3(host)) return false;
     return true;
   } catch {
     return false;
@@ -3834,7 +4137,7 @@ function classifyThreatIndicator(raw) {
     return { normalized: input.toLowerCase(), indicatorType: "hash" };
   }
   if (/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(input)) {
-    if (isPrivateOrReservedIp2(input)) {
+    if (isPrivateOrReservedIp3(input)) {
       return {
         normalized: input,
         indicatorType: "invalid",
@@ -3846,7 +4149,7 @@ function classifyThreatIndicator(raw) {
   if (/^https?:\/\//i.test(input)) {
     try {
       const parsed = new URL(input);
-      if (isPrivateOrReservedIp2(parsed.hostname) || parsed.hostname.endsWith(".local") || parsed.hostname.endsWith(".invalid")) {
+      if (isPrivateOrReservedIp3(parsed.hostname) || parsed.hostname.endsWith(".local") || parsed.hostname.endsWith(".invalid")) {
         return {
           normalized: input,
           indicatorType: "invalid",
@@ -4230,7 +4533,7 @@ async function lookupThreatIndicator(rawIndicator) {
       ]
     };
   }
-  const cacheKey = crypto7.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
+  const cacheKey = crypto8.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
   const nowMs = Date.now();
   pruneCache(nowMs);
   const cached = lookupCache.get(cacheKey);
@@ -4518,7 +4821,7 @@ function getAdminIntegrationStatuses() {
 }
 
 // server/fileSecurity.ts
-import crypto8 from "crypto";
+import crypto9 from "crypto";
 var AI_SOFTWARE_PATTERNS = [
   { label: "C2PA / Content Credentials", pattern: /c2pa|jumb|contentcredentials/i },
   { label: "Adobe Firefly / Photoshop", pattern: /adobe\s*(firefly|photoshop)|photoshop\s*generative/i },
@@ -4545,9 +4848,9 @@ function sanitizeUploadedFileName(rawName) {
 }
 function computeFileHashes(buffer) {
   return {
-    sha256: crypto8.createHash("sha256").update(buffer).digest("hex"),
-    sha1: crypto8.createHash("sha1").update(buffer).digest("hex"),
-    md5: crypto8.createHash("md5").update(buffer).digest("hex")
+    sha256: crypto9.createHash("sha256").update(buffer).digest("hex"),
+    sha1: crypto9.createHash("sha1").update(buffer).digest("hex"),
+    md5: crypto9.createHash("md5").update(buffer).digest("hex")
   };
 }
 function computeShannonEntropy(buffer) {
@@ -5113,8 +5416,8 @@ function sweepScanQuotaState(now = Date.now()) {
 }
 
 // server/observability.ts
-import crypto9 from "node:crypto";
-import net3 from "node:net";
+import crypto10 from "node:crypto";
+import net4 from "node:net";
 var LOG_LEVEL_RANK = {
   debug: 10,
   info: 20,
@@ -5193,7 +5496,7 @@ function getSafeClientIp(req) {
     const cfIp = req.headers["cf-connecting-ip"];
     if (typeof cfIp === "string") {
       const candidate = cfIp.trim();
-      if (net3.isIP(candidate)) return candidate;
+      if (net4.isIP(candidate)) return candidate;
     }
   }
   const fallback = (req.ip || req.socket?.remoteAddress || "unknown").trim();
@@ -5269,7 +5572,7 @@ function captureServerError(params) {
     return existing;
   }
   const record = {
-    id: `err_${crypto9.randomBytes(6).toString("hex")}`,
+    id: `err_${crypto10.randomBytes(6).toString("hex")}`,
     requestId: params.requestId,
     method: params.method.toUpperCase(),
     route: safeRoute,
@@ -5326,7 +5629,7 @@ var VALID_REQ_ID = /^[a-zA-Z0-9._-]{4,64}$/;
 function createRequestContextAndLogger() {
   return (req, res, next) => {
     const incomingId = typeof req.headers["x-request-id"] === "string" ? req.headers["x-request-id"].trim() : typeof req.headers["cf-ray"] === "string" ? req.headers["cf-ray"].trim() : "";
-    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto9.randomBytes(8).toString("hex");
+    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto10.randomBytes(8).toString("hex");
     req.requestId = requestId;
     res.setHeader("X-Request-Id", requestId);
     if (!req.originalUrl.startsWith("/api")) {
@@ -5815,8 +6118,8 @@ var AGENT_SHIELD_PLANS = {
     features: [
       "Up to 2 registered AI agents",
       "100 security scans per month",
-      "Prompt injection, tool-access & secret-leakage triage",
-      "Basic alerts, JSON/CSV export & audit trail"
+      "Connect New Agent API keys & 3-line SDK snippets",
+      "Interactive Threat Sandbox & approval queue preview"
     ],
     limitations: [
       "Single workspace; capped at 2 agents and 100 scans/month",
@@ -5825,8 +6128,8 @@ var AGENT_SHIELD_PLANS = {
   },
   pro: {
     id: "pro",
-    name: "Pro",
-    audience: "For engineering teams shipping production agents",
+    name: "Starter",
+    audience: "For growing teams shipping production agents",
     monthlyPriceUsd: 29,
     monthlyPriceDisplay: "$29 / month",
     maxAgents: 10,
@@ -5834,7 +6137,7 @@ var AGENT_SHIELD_PLANS = {
     features: [
       "Up to 10 registered AI agents",
       "2,000 security scans per month",
-      "Permission drift & risk-scoring dashboard",
+      "Human-in-the-loop approval queue & risk scoring",
       "Incident response playbooks & PDF security reports"
     ],
     limitations: [
@@ -5843,7 +6146,7 @@ var AGENT_SHIELD_PLANS = {
   },
   business: {
     id: "business",
-    name: "Business",
+    name: "Professional",
     audience: "For scaling security & AI platform teams",
     monthlyPriceUsd: 99,
     monthlyPriceDisplay: "$99 / month",
@@ -5878,11 +6181,15 @@ var AGENT_SHIELD_PLANS = {
     ]
   }
 };
+function normalizeAgentShieldPlanId(planId) {
+  const normalized = (planId || "").trim().toLowerCase();
+  if (normalized === "pro" || normalized === "starter") return "pro";
+  if (normalized === "business" || normalized === "professional") return "business";
+  if (normalized === "enterprise") return "enterprise";
+  return "free";
+}
 function getAgentShieldPlan(planId) {
-  if (planId === "pro" || planId === "business" || planId === "enterprise") {
-    return AGENT_SHIELD_PLANS[planId];
-  }
-  return AGENT_SHIELD_PLANS.free;
+  return AGENT_SHIELD_PLANS[normalizeAgentShieldPlanId(planId)];
 }
 function getPlanRank(planId) {
   return AGENT_SHIELD_PLAN_ORDER.indexOf(planId);
@@ -6024,13 +6331,13 @@ function computeAgentRiskScore(params) {
 }
 
 // server/agentShield.ts
-import crypto10 from "node:crypto";
+import crypto11 from "node:crypto";
 import fs4 from "node:fs";
 import path5 from "node:path";
 var MAX_SCAN_BURST_PER_MIN = 15;
 var MAX_NOTIFY_DEDUP = 5e3;
 var RECEIPT_TTL_MS2 = 10 * 60 * 1e3;
-var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto10.randomBytes(32).toString("hex");
+var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto11.randomBytes(32).toString("hex");
 var scanRateBuckets = /* @__PURE__ */ new Map();
 var notifiedAgentPaymentHashes = /* @__PURE__ */ new Map();
 var consumedBillingReceiptNonces = /* @__PURE__ */ new Map();
@@ -6443,7 +6750,7 @@ ${responseInput}`) : { findings: [], score: 0 };
     if (dataLeakageDetected) summaryParts.push("Sensitive data/credential patterns detected and redacted.");
   }
   return {
-    scanId: `as_${crypto10.randomBytes(8).toString("hex")}`,
+    scanId: `as_${crypto11.randomBytes(8).toString("hex")}`,
     agentId: params.agentId ?? null,
     agentName: (params.agentName || "Unregistered / Ad-Hoc Test").slice(0, AGENT_SHIELD_LIMITS.NAME_MAX),
     category: params.category,
@@ -6695,12 +7002,12 @@ function issueAgentShieldBillingReceipt(params) {
       planId: params.planId,
       txHash: params.txHash,
       notes: params.notes.slice(0, 400),
-      nonce: crypto10.randomBytes(16).toString("hex"),
+      nonce: crypto11.randomBytes(16).toString("hex"),
       exp: nowMs + RECEIPT_TTL_MS2
     }),
     "utf8"
   ).toString("base64url");
-  const sig = crypto10.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
+  const sig = crypto11.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 function verifyAndConsumeAgentShieldBillingReceipt(params) {
@@ -6710,7 +7017,7 @@ function verifyAndConsumeAgentShieldBillingReceipt(params) {
     return { ok: false, status: 400, error: "Invalid billing notification receipt." };
   }
   const [payloadB64, sigB64] = parts;
-  const expectedSig = crypto10.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
+  const expectedSig = crypto11.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
   if (!safeEqualStrings(sigB64, expectedSig)) {
     return { ok: false, status: 403, error: "Billing receipt signature verification failed." };
   }
@@ -7101,6 +7408,15 @@ var coditWebhookTestLimiter = rateLimit({
   keyGenerator: rateLimitKey,
   validate: { xForwardedForHeader: false, default: true },
   message: { error: "Too many webhook test deliveries. Please wait a minute and try again." }
+});
+var alertWebhookTestLimiter = rateLimit({
+  windowMs: 60 * 1e3,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey,
+  validate: { xForwardedForHeader: false, default: true },
+  message: { error: "Too many alert webhook tests. Please wait a minute and try again." }
 });
 var promoTtsLimiter = rateLimit({
   windowMs: 60 * 1e3,
@@ -7664,7 +7980,7 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto11.createHash("sha256").update(file.buffer).digest("hex");
+    const sha256 = crypto12.createHash("sha256").update(file.buffer).digest("hex");
     const safeFileName = path6.basename(file.originalname || "uploaded-image").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const detector = getImageDetectorAdapter();
     const detectorResult = await detector.analyzeImage({
@@ -7773,7 +8089,7 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto11.createHash("sha256").update(file.buffer).digest("hex");
+    const sha256 = crypto12.createHash("sha256").update(file.buffer).digest("hex");
     const safeFileName = path6.basename(file.originalname || "uploaded-video").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const videoForensics = extractVideoForensicSummary(file.buffer);
     const detector = getVideoDetectorAdapter();
@@ -8321,7 +8637,7 @@ app.post(
       const payment = getPaymentProviderAdapter();
       const plan = SUBSCRIPTION_PLANS[parsed.data.planId];
       const normalizedTxId = parsed.data.transactionId.trim();
-      const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+      const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
       res.status(200).type("application/json").json({
         valid: true,
         planId: plan.id,
@@ -8383,7 +8699,7 @@ app.post(
       }
       const payment = getPaymentProviderAdapter();
       const normalizedTxId = parsed.data.transactionId.trim();
-      const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+      const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
       const notifyResult = await dispatchAirtmPaymentNotificationEmail({
         txHash,
         userUid: req.user.uid,
@@ -9224,7 +9540,7 @@ app.post(
     const payment = getPaymentProviderAdapter();
     const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const safeNotes = (parsed.data.notes || "").slice(0, 400);
     const notificationReceipt = issueAgentShieldBillingReceipt({
       uid: req.user.uid,
@@ -9278,7 +9594,7 @@ app.post(
       return;
     }
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto11.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const receiptCheck = verifyAndConsumeAgentShieldBillingReceipt({
       receipt: parsed.data.notificationReceipt,
       uid: req.user.uid,
@@ -9419,6 +9735,49 @@ app.post(
       res.status(500).type("application/json").json({
         ok: false,
         error: err instanceof Error ? err.message : "Unable to send test webhook."
+      });
+    }
+  }
+);
+app.post(
+  "/api/settings/webhooks/test",
+  alertWebhookTestLimiter,
+  requireAuth,
+  async (req, res) => {
+    try {
+      const eventEnum = z2.enum(
+        ALERT_WEBHOOK_EVENT_IDS
+      );
+      const testSchema = z2.object({
+        provider: z2.enum(["slack", "discord"]),
+        url: z2.string().trim().min(12).max(ALERT_WEBHOOK_LIMITS.maxUrlLength),
+        webhookName: z2.string().trim().min(1).max(ALERT_WEBHOOK_LIMITS.maxNameLength),
+        minSeverity: z2.enum(["critical", "high"]).default("critical"),
+        events: z2.array(eventEnum).min(1).max(ALERT_WEBHOOK_EVENT_IDS.length).default(["critical_url_threat"]),
+        mentionTag: z2.enum(["none", "here", "channel"]).default("none")
+      });
+      const parsed = testSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type("application/json").json({
+          ok: false,
+          error: parsed.error.issues[0]?.message || "Invalid alert webhook test request."
+        });
+        return;
+      }
+      const result = await dispatchAlertWebhookTest({
+        provider: parsed.data.provider,
+        url: parsed.data.url,
+        webhookName: parsed.data.webhookName,
+        minSeverity: parsed.data.minSeverity,
+        events: parsed.data.events,
+        mentionTag: parsed.data.mentionTag,
+        actorEmail: req.user.email
+      });
+      res.status(result.ok ? 200 : 400).type("application/json").json(result);
+    } catch (err) {
+      res.status(500).type("application/json").json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Unable to send test alert."
       });
     }
   }

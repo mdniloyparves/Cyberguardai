@@ -914,3 +914,60 @@ export async function adminResetAgentShieldQuota(params: {
     handleFirestoreError(err, OperationType.UPDATE, `agent_shield_subscriptions/${params.ownerId}`);
   }
 }
+
+// ---------- Hashed AgentShield API Keys (reuses /api_key_records schema) ----------
+export interface AgentShieldApiKeyRecord {
+  id: string;
+  ownerId: string;
+  label: string;
+  prefix: string;
+  keyHash: string;
+  scopes: string[];
+  status: 'active' | 'revoked';
+  createdAt: Timestamp | null;
+}
+
+export async function createAgentShieldApiKeyRecord(params: {
+  ownerId: string;
+  actorEmail: string;
+  agentName: string;
+  prefix: string;
+  keyHash: string;
+}): Promise<{ id: string; stored: boolean }> {
+  const keyRef = doc(collection(db, 'api_key_records'));
+  const cleanLabel = `AgentShield: ${params.agentName.trim() || 'AI Agent'}`.slice(0, 80);
+  try {
+    await setDoc(keyRef, {
+      ownerId: params.ownerId,
+      label: cleanLabel,
+      prefix: params.prefix,
+      keyHash: params.keyHash,
+      scopes: ['agentshield:inspect', 'agentshield:approvals'],
+      status: 'active',
+      createdAt: serverTimestamp(),
+    });
+    await writeAgentShieldAuditLog({
+      ownerId: params.ownerId,
+      actorEmail: params.actorEmail,
+      eventType: 'agent_api_key_created',
+      targetResource: `api_key_records/${keyRef.id}`,
+      details: `Issued API key prefix ${params.prefix} for "${params.agentName.slice(0, 80)}". Only SHA-256 hash stored.`,
+    });
+    return { id: keyRef.id, stored: true };
+  } catch {
+    return { id: keyRef.id, stored: false };
+  }
+}
+
+export async function listAgentShieldApiKeyRecords(
+  uid: string,
+  maxRows = 25,
+): Promise<AgentShieldApiKeyRecord[]> {
+  try {
+    const rows = await queryOwnerNewestFirst<AgentShieldApiKeyRecord>('api_key_records', uid, maxRows);
+    return rows.filter((r) => r.label.startsWith('AgentShield:'));
+  } catch {
+    return [];
+  }
+}
+

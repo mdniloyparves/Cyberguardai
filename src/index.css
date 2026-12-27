@@ -5,12 +5,12 @@
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-navy-950: #050a14;
-  --color-navy-900: #0a1222;
-  --color-navy-850: #0f1a2e;
-  --color-navy-800: #152238;
-  --color-navy-700: #1e304d;
-  --color-navy-600: #2a4066;
+  --color-navy-950: #2b1810;
+  --color-navy-900: #362016;
+  --color-navy-850: #3e251a;
+  --color-navy-800: #4a2c1f;
+  --color-navy-700: #5a3727;
+  --color-navy-600: #6d4330;
 
   --color-electric-500: #2563eb;
   --color-electric-400: #3b82f6;
@@ -20,16 +20,16 @@
 
 @layer base {
   html {
-    background-color: #050a14;
-    color: #e6edf7;
+    background-color: #2b1810;
+    color: #f3ece6;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
-    background-color: #050a14;
-    color: #e6edf7;
+    background-color: #2b1810;
+    color: #f3ece6;
     overflow-x: hidden;
   }
 
@@ -39,23 +39,56 @@
   }
 }
 
-/* Subtle custom scrollbars for dark navy enterprise console */
+/* Global brown background surface mapping (preserves explicit Focus Mode button accents) */
+@layer utilities {
+  .bg-\[\#050a14\],
+  .bg-\[\#060c18\],
+  .bg-\[\#070e1c\] {
+    background-color: #2b1810 !important;
+  }
+  .bg-\[\#050a14\]\/90,
+  .bg-\[\#050a14\]\/80,
+  .bg-\[\#050a14\]\/70 {
+    background-color: rgba(43, 24, 16, 0.9) !important;
+  }
+  .bg-\[\#0a1222\],
+  .bg-\[\#0a1222\]\/90,
+  .bg-\[\#0a1222\]\/95,
+  .bg-\[\#0d172b\],
+  .bg-\[\#0d172b\]\/60,
+  .bg-\[\#0d172b\]\/70,
+  .bg-\[\#0f1a2e\],
+  .bg-\[\#11203b\],
+  .bg-\[\#132138\],
+  .bg-\[\#172846\] {
+    background-color: #3b2217 !important;
+  }
+  [class*="from-[#0a1428]"],
+  [class*="from-[#071a18]"],
+  [class*="from-[#0d1b36]"],
+  [class*="to-[#081a2d]"],
+  [class*="to-[#050a14]"] {
+    background-image: linear-gradient(135deg, #3b2217 0%, #2b1810 100%) !important;
+  }
+}
+
+/* Subtle custom scrollbars for dark brown enterprise console */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0a1222;
+  background: #2b1810;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e304d;
+  background: #5a3727;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2a4066;
+  background: #6d4330;
 }
 
 .tabular-nums {

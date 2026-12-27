@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Lightbulb, Plus, Search, Trash2 } from 'lucide-react';
+import { KeyRound, Lightbulb, Plus, Search, Trash2 } from 'lucide-react';
 import {
   AGENT_PERMISSION_META,
   AGENT_SHIELD_DEMO_AGENTS,
   computeAgentRiskScore,
+  getAgentShieldPlan,
   type AgentEnvironment,
   type AgentFramework,
   type AgentPermissionScope,
@@ -48,6 +49,7 @@ interface AgentShieldInventoryTabProps {
   getToken: () => Promise<string | null>;
   onRefresh: () => Promise<void>;
   onScanAgent: (agent: AiAgentDoc) => void;
+  onConnectAgent?: () => void;
 }
 
 export function AgentShieldInventoryTab({
@@ -59,6 +61,7 @@ export function AgentShieldInventoryTab({
   getToken,
   onRefresh,
   onScanAgent,
+  onConnectAgent,
 }: AgentShieldInventoryTabProps) {
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -283,7 +286,7 @@ export function AgentShieldInventoryTab({
           <p className="text-xs text-slate-400 mt-0.5">
             {demoMode
               ? 'Viewing 4 simulated agents. Switch to Live Workspace to register and govern your own agents.'
-              : `${agents.length} of ${maxAgents} agent slots used on the ${subscription?.planId ?? 'free'} plan.`}
+              : `${agents.length} of ${maxAgents} agent slots used on the ${getAgentShieldPlan(subscription?.planId ?? 'free').name} plan.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -296,6 +299,16 @@ export function AgentShieldInventoryTab({
             />
             <span>Include AI advisory summary</span>
           </label>
+          {onConnectAgent && (
+            <button
+              type="button"
+              onClick={onConnectAgent}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/50 text-cyan-200 rounded-md cursor-pointer whitespace-nowrap"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Connect New Agent</span>
+            </button>
+          )}
           {!demoMode && (
             <button
               type="button"

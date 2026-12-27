@@ -37,6 +37,8 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/promo': 'promo',
   '/products/cloudguard-ai/demo': 'cloudguard-demo',
   '/cloudguard-ai/demo': 'cloudguard-demo',
+  '/products/vibe-code/demo': 'vibe-code-demo',
+  '/vibe-code/demo': 'vibe-code-demo',
 };
 
 const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
@@ -73,6 +75,10 @@ const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
   '/cloudguard': 'cloudguard-ai',
   '/dashboard/cloudguard-ai': 'cloudguard-ai',
   '/dashboard/cloudguard': 'cloudguard-ai',
+  '/vibe-code': 'vibe-code',
+  '/vibecode': 'vibe-code',
+  '/dashboard/vibe-code': 'vibe-code',
+  '/dashboard/vibecode': 'vibe-code',
 };
 
 export type ParsedAppPath =
@@ -147,5 +153,6 @@ export function buildDashboardPath(
 export function buildPublicPath(route: PublicRoute): string {
   if (route === 'home') return '/';
   if (route === 'cloudguard-demo') return '/products/cloudguard-ai/demo';
+  if (route === 'vibe-code-demo') return '/products/vibe-code/demo';
   return `/${route}`;
 }

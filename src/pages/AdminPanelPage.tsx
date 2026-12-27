@@ -11,6 +11,7 @@ import { AdminAgentShieldTab } from '../components/AdminAgentShieldTab';
 import { AdminCloudGuardTab } from '../components/AdminCloudGuardTab';
 import { AdminCoditAuditTab } from '../components/AdminCoditAuditTab';
 import { AdminContactInbox } from '../components/AdminContactInbox';
+import { AdminVibeCodeTab } from '../components/AdminVibeCodeTab';
 import { ModelManagementPanel } from '../components/ModelManagementPanel';
 import { RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
@@ -132,7 +133,7 @@ export function AdminPanelPage({
     }>
   >([]);
   const [tab, setTab] = useState<
-    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
+    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'vibe-code' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
   >('payments');
 
   const loadAll = async () => {
@@ -592,6 +593,7 @@ export function AdminPanelPage({
             { id: 'agentshield', label: 'AgentShield AI' },
             { id: 'codit-audit', label: 'Codit Audit' },
             { id: 'cloudguard', label: 'CloudGuard AI' },
+            { id: 'vibe-code', label: 'Vibe-Code Security' },
             { id: 'users', label: 'Users & Plans' },
             { id: 'providers', label: 'Integration Status' },
             { id: 'models', label: 'Model Management' },
@@ -872,6 +874,13 @@ export function AdminPanelPage({
 
       {tab === 'cloudguard' && (
         <AdminCloudGuardTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'vibe-code' && (
+        <AdminVibeCodeTab
           isAdmin={isAdmin}
           adminEmail={user?.email ?? null}
         />

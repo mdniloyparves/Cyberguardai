@@ -6,6 +6,7 @@ import {
   AGENT_SHIELD_DISCLAIMER,
   AGENT_SHIELD_PLAN_ORDER,
   AGENT_SHIELD_PLANS,
+  getAgentShieldPlan,
   neutralizeCsvCell,
   type AgentAlertStatus,
   type AgentRiskLevel,
@@ -670,16 +671,22 @@ export function AgentShieldBillingTab({
         {AGENT_SHIELD_PLAN_ORDER.map((planId) => {
           const plan = AGENT_SHIELD_PLANS[planId];
           const isCurrent = currentPlan === planId && subscription?.status === 'active';
+          const isPopular = plan.id === 'business';
           return (
             <div
               key={plan.id}
               className={`bg-[#0a1222] border rounded-lg p-5 flex flex-col justify-between gap-5 ${
-                isCurrent ? 'border-blue-500' : 'border-[#1a2b47]'
+                isCurrent ? 'border-blue-500' : isPopular ? 'border-cyan-500/70' : 'border-[#1a2b47]'
               }`}
             >
               <div className="space-y-3">
                 <div>
-                  <h3 className="text-base font-semibold text-white">{plan.name}</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-white">{plan.name}</h3>
+                    {isPopular && (
+                      <span className="text-[11px] font-medium text-cyan-300">Most Popular</span>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-400 mt-0.5">{plan.audience}</p>
                 </div>
                 <p className="text-2xl font-semibold text-white font-mono tabular-nums">
@@ -805,7 +812,9 @@ export function AgentShieldBillingTab({
                 {payments.map((p) => (
                   <tr key={p.id}>
                     <td className="px-5 py-3 text-xs font-mono text-white">{p.transactionId}</td>
-                    <td className="px-5 py-3 text-xs capitalize text-slate-300">{p.planId}</td>
+                    <td className="px-5 py-3 text-xs text-slate-300">
+                      {getAgentShieldPlan(p.planId).name}
+                    </td>
                     <td className="px-5 py-3 text-xs font-mono tabular-nums text-slate-300">
                       ${p.amountUsd} USD
                     </td>

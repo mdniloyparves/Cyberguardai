@@ -16,6 +16,7 @@ import {
   AGENT_SHIELD_DEMO_AGENTS,
   AGENT_SHIELD_DEMO_ALERTS,
   AGENT_SHIELD_DEMO_TIMELINE,
+  getAgentShieldPlan,
   type AgentRiskLevel,
 } from '../../../shared/agentShield';
 import type {
@@ -25,6 +26,8 @@ import type {
   AiAgentDoc,
 } from '../../services/agentShieldService';
 import { formatTimestamp } from '../../services/firestoreService';
+import { AgentShieldApprovalQueue } from './AgentShieldApprovalQueue';
+import { AgentShieldThreatSandbox } from './AgentShieldThreatSandbox';
 
 const RISK_COLORS: Record<AgentRiskLevel, string> = {
   low: '#16a34a',
@@ -43,6 +46,8 @@ function riskTextColor(level: AgentRiskLevel): string {
 interface AgentShieldOverviewTabProps {
   demoMode: boolean;
   loading: boolean;
+  uid: string;
+  userEmail: string;
   subscription: AgentShieldSubDoc | null;
   agents: AiAgentDoc[];
   scans: AgentShieldScanDoc[];
@@ -53,6 +58,8 @@ interface AgentShieldOverviewTabProps {
 export function AgentShieldOverviewTab({
   demoMode,
   loading,
+  uid,
+  userEmail,
   subscription,
   agents,
   scans,
@@ -146,7 +153,9 @@ export function AgentShieldOverviewTab({
                 : `${agents.length} / ${maxAgents}`}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            {demoMode ? 'Illustrative inventory snapshot' : `${subscription?.planId ?? 'free'} tier limit`}
+            {demoMode
+              ? 'Illustrative inventory snapshot'
+              : `${getAgentShieldPlan(subscription?.planId ?? 'free').name} tier limit`}
           </p>
         </div>
 
@@ -297,8 +306,8 @@ export function AgentShieldOverviewTab({
 
           <div className="pt-4 mt-4 border-t border-[#16243d] space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400 capitalize">
-                {subscription?.planId ?? 'free'} plan scan quota
+              <span className="text-slate-400">
+                {getAgentShieldPlan(subscription?.planId ?? 'free').name} plan scan quota
               </span>
               <span className="font-mono tabular-nums text-slate-200">{quotaPct}%</span>
             </div>
@@ -379,6 +388,13 @@ export function AgentShieldOverviewTab({
             </table>
           </div>
         )}
+      </div>
+      {/* Human-in-the-Loop Approval Queue */}
+      <AgentShieldApprovalQueue uid={uid} userEmail={userEmail} demoMode={demoMode} />
+
+      {/* Interactive Threat Sandbox (Try Demo) */}
+      <div id="agentshield-threat-sandbox">
+        <AgentShieldThreatSandbox />
       </div>
     </div>
   );

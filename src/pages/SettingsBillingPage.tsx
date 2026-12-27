@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  BellRing,
   Check,
   CheckCircle2,
   Clock,
@@ -10,6 +11,7 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
+import { AlertWebhooksSettings } from '../components/AlertWebhooksSettings';
 import {
   AIRTM_RECEIVER_EMAIL,
   AIRTM_TRANSACTION_ID_PATTERN,
@@ -61,6 +63,7 @@ function PaymentStatusText({ status }: { status: AirtmPaymentStatus }) {
 
 export function SettingsBillingPage() {
   const { user, profile, subscription, getIdToken, refreshUserData } = useAuth();
+  const [settingsTab, setSettingsTab] = useState<'billing' | 'webhooks'>('billing');
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
   const [organization, setOrganization] = useState(profile?.organization || '');
   const [jobTitle, setJobTitle] = useState(profile?.jobTitle || '');
@@ -290,13 +293,54 @@ export function SettingsBillingPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-white tracking-tight">Profile &amp; Subscription</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Manage your analyst identity, check one-time free trial status, and upgrade via Airtm.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">Settings &amp; Billing</h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Manage your analyst identity, subscription plan, and Slack or Discord security alert webhooks.
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className="inline-flex bg-[#070e1c] border border-[#1a2b47] rounded-lg p-1 self-start"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === 'billing'}
+            onClick={() => setSettingsTab('billing')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors ${
+              settingsTab === 'billing'
+                ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-400/40'
+                : 'text-slate-400 hover:text-white border border-transparent'
+            }`}
+          >
+            <CreditCard className="w-3.5 h-3.5" />
+            Profile &amp; Billing
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === 'webhooks'}
+            onClick={() => setSettingsTab('webhooks')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors ${
+              settingsTab === 'webhooks'
+                ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-400/40'
+                : 'text-slate-400 hover:text-white border border-transparent'
+            }`}
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            Alert Webhooks
+          </button>
+        </div>
       </div>
 
+      {settingsTab === 'webhooks' ? (
+        <AlertWebhooksSettings />
+      ) : (
+      <>
       {/* Trial Exhausted Warning */}
       {trialExhausted && (
         <div className="bg-amber-950/35 border border-amber-700/70 rounded-lg p-5 flex items-start gap-3">
@@ -741,6 +785,8 @@ export function SettingsBillingPage() {
           )}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
