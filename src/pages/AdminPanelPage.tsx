@@ -11,7 +11,11 @@ import { AdminAgentShieldTab } from '../components/AdminAgentShieldTab';
 import { AdminCloudGuardTab } from '../components/AdminCloudGuardTab';
 import { AdminCoditAuditTab } from '../components/AdminCoditAuditTab';
 import { AdminContactInbox } from '../components/AdminContactInbox';
+import { AdminPhishGuardTab } from '../components/AdminPhishGuardTab';
+import { AdminPromptGuardTab } from '../components/AdminPromptGuardTab';
 import { AdminVibeCodeTab } from '../components/AdminVibeCodeTab';
+import { AdminWebGuardTab } from '../components/AdminWebGuardTab';
+import { AdminAttackSurfaceTab } from '../components/AdminAttackSurfaceTab';
 import { ModelManagementPanel } from '../components/ModelManagementPanel';
 import { RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
@@ -133,7 +137,7 @@ export function AdminPanelPage({
     }>
   >([]);
   const [tab, setTab] = useState<
-    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'vibe-code' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
+    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'vibe-code' | 'phishguard-ai' | 'promptguard-ai' | 'webguard-ai' | 'attacksurface-ai' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
   >('payments');
 
   const loadAll = async () => {
@@ -594,6 +598,10 @@ export function AdminPanelPage({
             { id: 'codit-audit', label: 'Codit Audit' },
             { id: 'cloudguard', label: 'CloudGuard AI' },
             { id: 'vibe-code', label: 'Vibe-Code Security' },
+            { id: 'phishguard-ai', label: 'PhishGuard AI' },
+            { id: 'promptguard-ai', label: 'PromptGuard AI' },
+            { id: 'webguard-ai', label: 'WebGuard AI' },
+            { id: 'attacksurface-ai', label: 'AttackSurface AI' },
             { id: 'users', label: 'Users & Plans' },
             { id: 'providers', label: 'Integration Status' },
             { id: 'models', label: 'Model Management' },
@@ -881,6 +889,34 @@ export function AdminPanelPage({
 
       {tab === 'vibe-code' && (
         <AdminVibeCodeTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'phishguard-ai' && (
+        <AdminPhishGuardTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'promptguard-ai' && (
+        <AdminPromptGuardTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'webguard-ai' && (
+        <AdminWebGuardTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'attacksurface-ai' && (
+        <AdminAttackSurfaceTab
           isAdmin={isAdmin}
           adminEmail={user?.email ?? null}
         />

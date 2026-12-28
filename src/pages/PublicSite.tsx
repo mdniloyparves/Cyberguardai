@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowRight, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Server, Shield, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Radar, Server, Shield, ShieldAlert, ShieldBan, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
 import {
   CLOUDGUARD_META,
   type CloudGuardBillingCycle,
@@ -13,6 +13,26 @@ import {
   type VibeCodePlanId,
 } from '../../shared/vibeCode';
 import {
+  PHISHGUARD_META,
+  type PhishGuardBillingCycle,
+  type PhishGuardPlanId,
+} from '../../shared/phishGuard';
+import {
+  PROMPTGUARD_META,
+  type PromptGuardBillingCycle,
+  type PromptGuardPlanId,
+} from '../../shared/promptGuard';
+import {
+  WEBGUARD_META,
+  type WebGuardBillingCycle,
+  type WebGuardPlanId,
+} from '../../shared/webGuard';
+import {
+  ATTACK_SURFACE_META,
+  type AttackSurfaceBillingCycle,
+  type AttackSurfacePlanId,
+} from '../../shared/attackSurface';
+import {
   CONTACT_EMAIL,
   SUBSCRIPTION_PLANS,
   type ContactNotifyResponse,
@@ -22,7 +42,11 @@ import {
 } from '../../shared/types';
 import { CloudGuardPlansGrid } from '../components/CloudGuardPlansGrid';
 import { CoditAuditPlansGrid } from '../components/CoditAuditPlansGrid';
+import { PhishGuardPlansGrid } from '../components/PhishGuardPlansGrid';
+import { PromptGuardPlansGrid } from '../components/PromptGuardPlansGrid';
 import { VibeCodePlansGrid } from '../components/VibeCodePlansGrid';
+import { WebGuardPlansGrid } from '../components/WebGuardPlansGrid';
+import { AttackSurfacePlansGrid } from '../components/AttackSurfacePlansGrid';
 import { FaqSection } from '../components/FaqSection';
 import {
   AmbientGridBackdrop,
@@ -83,6 +107,14 @@ export function HomePage({
   onOpenCloudGuardDemo,
   onOpenVibeCode,
   onOpenVibeCodeDemo,
+  onOpenPhishGuard,
+  onOpenPhishGuardDemo,
+  onOpenPromptGuard,
+  onOpenPromptGuardDemo,
+  onOpenWebGuard,
+  onOpenWebGuardDemo,
+  onOpenAttackSurface,
+  onOpenAttackSurfaceDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: () => void;
@@ -93,6 +125,14 @@ export function HomePage({
   onOpenCloudGuardDemo?: () => void;
   onOpenVibeCode?: (planId?: VibeCodePlanId, cycle?: VibeCodeBillingCycle) => void;
   onOpenVibeCodeDemo?: () => void;
+  onOpenPhishGuard?: (planId?: PhishGuardPlanId, cycle?: PhishGuardBillingCycle) => void;
+  onOpenPhishGuardDemo?: () => void;
+  onOpenPromptGuard?: (planId?: PromptGuardPlanId, cycle?: PromptGuardBillingCycle) => void;
+  onOpenPromptGuardDemo?: () => void;
+  onOpenWebGuard?: (planId?: WebGuardPlanId, cycle?: WebGuardBillingCycle) => void;
+  onOpenWebGuardDemo?: () => void;
+  onOpenAttackSurface?: (planId?: AttackSurfacePlanId, cycle?: AttackSurfaceBillingCycle) => void;
+  onOpenAttackSurfaceDemo?: () => void;
 }) {
   const { user } = useAuth();
 
@@ -466,6 +506,262 @@ export function HomePage({
         </RevealBlock>
       </section>
 
+      {/* PhishGuard AI Flagship Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-gradient-to-br from-[#1b0d16]/95 via-[#0a1222]/95 to-[#091c2b]/95 border border-red-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="w-6 h-6 text-red-400 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-red-400 mb-1 uppercase tracking-wider">
+                    Flagship · {PHISHGUARD_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {PHISHGUARD_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-red-100/90 mt-1">
+                    {PHISHGUARD_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {PHISHGUARD_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenPhishGuardDemo ? onOpenPhishGuardDemo() : onNavigate('phishguard-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenPhishGuard ? onOpenPhishGuard() : onNavigate('product'))}
+                className="px-5 py-2.5 text-sm font-medium text-red-200 hover:text-white border border-red-500/40 hover:border-red-400 bg-[#0f1a2e] rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#2c1d2b]">
+            {[
+              { icon: Link2, text: 'VirusTotal & Safe Browsing malicious link verdicts' },
+              { icon: MailWarning, text: 'AI email forensics with SPF, DKIM & DMARC checks' },
+              { icon: AlertTriangle, text: 'Brand impersonation & typo-squat lookalike radar' },
+              { icon: ShieldCheck, text: 'Deepfake voice & media executive scam screening' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </RevealBlock>
+      </section>
+
+      {/* PromptGuard AI Flagship Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-gradient-to-br from-[#1b0c22]/95 via-[#0a1024]/95 to-[#121138]/95 border border-violet-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <ShieldBan className="w-6 h-6 text-violet-400 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-violet-400 mb-1 uppercase tracking-wider">
+                    Flagship · {PROMPTGUARD_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {PROMPTGUARD_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-violet-100/90 mt-1">
+                    {PROMPTGUARD_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {PROMPTGUARD_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenPromptGuardDemo ? onOpenPromptGuardDemo() : onNavigate('promptguard-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenPromptGuard ? onOpenPromptGuard() : onNavigate('product'))}
+                className="px-5 py-2.5 text-sm font-medium text-violet-200 hover:text-white border border-violet-500/40 hover:border-violet-400 bg-[#111730] rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#261d40]">
+            {[
+              { icon: ShieldBan, text: 'Real-time prompt injection & DAN jailbreak blocking' },
+              { icon: AlertTriangle, text: 'System prompt, API key & PII output redaction' },
+              { icon: Sparkles, text: 'Custom category toggles & sensitivity policy builder' },
+              { icon: Code2, text: '1-line OpenAI, Gemini, Claude & Llama proxy API' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </RevealBlock>
+      </section>
+
+      {/* WebGuard AI Flagship Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-gradient-to-br from-[#07192d]/95 via-[#071022]/95 to-[#0b1f38]/95 border border-cyan-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <Shield className="w-6 h-6 text-cyan-400 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-cyan-400 mb-1 uppercase tracking-wider">
+                    Flagship · {WEBGUARD_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {WEBGUARD_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                    {WEBGUARD_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {WEBGUARD_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenWebGuardDemo ? onOpenWebGuardDemo() : onNavigate('webguard-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenWebGuard ? onOpenWebGuard() : onNavigate('product'))}
+                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 bg-[#0a182d] rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#153152]">
+            {[
+              { icon: Shield, text: 'OWASP Top 10 SQLi, XSS & path traversal WAF blocking' },
+              { icon: AlertTriangle, text: 'Live HTTP request inspector with 403/200 verdicts' },
+              { icon: Sparkles, text: 'Bot traffic breakdown with JS Challenge & rate limits' },
+              { icon: Server, text: 'Global threat origin map & instant IP ban/whitelist' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </RevealBlock>
+      </section>
+
+      {/* AttackSurface AI Flagship Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-gradient-to-br from-[#06182c]/95 via-[#070f20]/95 to-[#0b233d]/95 border border-cyan-400/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <Radar className="w-6 h-6 text-cyan-300 shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-cyan-300 mb-1 uppercase tracking-wider">
+                    Flagship · {ATTACK_SURFACE_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {ATTACK_SURFACE_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                    {ATTACK_SURFACE_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {ATTACK_SURFACE_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenAttackSurfaceDemo
+                    ? onOpenAttackSurfaceDemo()
+                    : onNavigate('attacksurface-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Live Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenAttackSurface ? onOpenAttackSurface() : onNavigate('product')
+                }
+                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 bg-[#0a182d] rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#153152]">
+            {[
+              { icon: Radar, text: 'Automated subdomain, IP, bucket & SSL asset discovery' },
+              { icon: Server, text: 'Open ports (22, 80, 443, 3389, 8080) & shadow IT checks' },
+              { icon: AlertTriangle, text: '0–100 Attack Surface Risk Score & live alert feed' },
+              { icon: Sparkles, text: 'AI Remediation Advisor with step-by-step fix commands' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </RevealBlock>
+      </section>
+
       {/* Capabilities Asymmetric Bento */}
       <section className="max-w-7xl mx-auto px-6 py-20 border-t border-[#16243d]">
         <RevealBlock className="max-w-2xl mb-12">
@@ -680,6 +976,14 @@ export function PricingPage({
   onOpenCloudGuardDemo,
   onOpenVibeCode,
   onOpenVibeCodeDemo,
+  onOpenPhishGuard,
+  onOpenPhishGuardDemo,
+  onOpenPromptGuard,
+  onOpenPromptGuardDemo,
+  onOpenWebGuard,
+  onOpenWebGuardDemo,
+  onOpenAttackSurface,
+  onOpenAttackSurfaceDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: (planId: PlanId) => void;
@@ -688,9 +992,21 @@ export function PricingPage({
   onOpenCloudGuardDemo?: () => void;
   onOpenVibeCode?: (planId?: VibeCodePlanId, cycle?: VibeCodeBillingCycle) => void;
   onOpenVibeCodeDemo?: () => void;
+  onOpenPhishGuard?: (planId?: PhishGuardPlanId, cycle?: PhishGuardBillingCycle) => void;
+  onOpenPhishGuardDemo?: () => void;
+  onOpenPromptGuard?: (planId?: PromptGuardPlanId, cycle?: PromptGuardBillingCycle) => void;
+  onOpenPromptGuardDemo?: () => void;
+  onOpenWebGuard?: (planId?: WebGuardPlanId, cycle?: WebGuardBillingCycle) => void;
+  onOpenWebGuardDemo?: () => void;
+  onOpenAttackSurface?: (planId?: AttackSurfacePlanId, cycle?: AttackSurfaceBillingCycle) => void;
+  onOpenAttackSurfaceDemo?: () => void;
 }) {
   const [cloudGuardCycle, setCloudGuardCycle] = useState<CloudGuardBillingCycle>('monthly');
   const [vibeCodeCycle, setVibeCodeCycle] = useState<VibeCodeBillingCycle>('monthly');
+  const [phishGuardCycle, setPhishGuardCycle] = useState<PhishGuardBillingCycle>('monthly');
+  const [promptGuardCycle, setPromptGuardCycle] = useState<PromptGuardBillingCycle>('monthly');
+  const [webGuardCycle, setWebGuardCycle] = useState<WebGuardBillingCycle>('monthly');
+  const [attackSurfaceCycle, setAttackSurfaceCycle] = useState<AttackSurfaceBillingCycle>('monthly');
   const plans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -872,6 +1188,180 @@ export function PricingPage({
           onSelectPlan={(planId, cycle) => {
             if (onOpenVibeCode) {
               onOpenVibeCode(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* PhishGuard AI 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-red-400 uppercase tracking-wider">
+              {PHISHGUARD_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <ShieldAlert className="w-7 h-7 text-red-400 shrink-0" />
+              <span>{PHISHGUARD_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {PHISHGUARD_META.tagline} Switch between Monthly and Annual (20% off) billing. Free
+              is strictly one trial per registered user email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenPhishGuardDemo ? onOpenPhishGuardDemo() : onNavigate('phishguard-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Demo Sandbox</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <PhishGuardPlansGrid
+          billingCycle={phishGuardCycle}
+          onBillingCycleChange={setPhishGuardCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenPhishGuard) {
+              onOpenPhishGuard(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* PromptGuard AI 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-violet-400 uppercase tracking-wider">
+              {PROMPTGUARD_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <ShieldBan className="w-7 h-7 text-violet-400 shrink-0" />
+              <span>{PROMPTGUARD_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {PROMPTGUARD_META.tagline} Switch between Monthly and Annual (20% off) billing. Free
+              is strictly one trial per registered user email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenPromptGuardDemo ? onOpenPromptGuardDemo() : onNavigate('promptguard-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Demo Sandbox</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <PromptGuardPlansGrid
+          billingCycle={promptGuardCycle}
+          onBillingCycleChange={setPromptGuardCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenPromptGuard) {
+              onOpenPromptGuard(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* WebGuard AI 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-cyan-400 uppercase tracking-wider">
+              {WEBGUARD_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <Shield className="w-7 h-7 text-cyan-400 shrink-0" />
+              <span>{WEBGUARD_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {WEBGUARD_META.tagline} Switch between Monthly and Annual (20% off) billing. Free
+              is strictly one trial per registered user email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenWebGuardDemo ? onOpenWebGuardDemo() : onNavigate('webguard-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Demo Sandbox</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <WebGuardPlansGrid
+          billingCycle={webGuardCycle}
+          onBillingCycleChange={setWebGuardCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenWebGuard) {
+              onOpenWebGuard(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* AttackSurface AI 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-cyan-300 uppercase tracking-wider">
+              {ATTACK_SURFACE_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <Radar className="w-7 h-7 text-cyan-300 shrink-0" />
+              <span>{ATTACK_SURFACE_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {ATTACK_SURFACE_META.tagline} Switch between Monthly and Yearly (20% off) billing.
+              Free is strictly one trial per registered user email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenAttackSurfaceDemo
+                ? onOpenAttackSurfaceDemo()
+                : onNavigate('attacksurface-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Live Demo</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <AttackSurfacePlansGrid
+          billingCycle={attackSurfaceCycle}
+          onBillingCycleChange={setAttackSurfaceCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenAttackSurface) {
+              onOpenAttackSurface(planId, cycle);
             } else {
               onNavigate('register');
             }

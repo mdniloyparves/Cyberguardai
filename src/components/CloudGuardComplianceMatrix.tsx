@@ -162,6 +162,7 @@ export function CloudGuardComplianceMatrix({
     if (typeof window === 'undefined' || !window.localStorage) return;
     try {
       window.localStorage.setItem(`${STORAGE_PREFIX}${scope}`, JSON.stringify(stateMap));
+      window.dispatchEvent(new Event('cloudguard:compliance-updated'));
     } catch {
       // Ignore storage quota or private-mode errors gracefully
     }

@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Check,
   Cloud,
-  Copy,
   Play,
   RotateCcw,
   Server,
@@ -12,20 +10,37 @@ import {
   Terminal,
   TrendingUp,
   Wrench,
-  X,
 } from 'lucide-react';
 import {
   CLOUDGUARD_DEMO_SCENARIOS,
   CLOUDGUARD_META,
   type CloudGuardBillingCycle,
-  type CloudGuardDemoFinding,
   type CloudGuardPlanId,
   type CloudGuardProvider,
   type CloudGuardSeverity,
 } from '../../shared/cloudGuard';
 import { CloudGuardComplianceMatrix } from '../components/CloudGuardComplianceMatrix';
+import {
+  CLOUDGUARD_COMPLIANCE_EVENT,
+  CloudGuardCompliancePostureCard,
+} from '../components/CloudGuardCompliancePostureCard';
+import { CloudGuardOnboardingModal } from '../components/CloudGuardOnboardingModal';
+import {
+  CloudGuardRemediationDiffModal,
+  type RemediationDiffTarget,
+} from '../components/CloudGuardRemediationDiffModal';
 import { CloudGuardRemediationPanel } from '../components/CloudGuardRemediationPanel';
 import { CloudGuardRiskAnalytics } from '../components/CloudGuardRiskAnalytics';
+import {
+  getInsecureConfigSnippet,
+  type CloudGuardConnectedAccount,
+  type IaCScanFinding,
+} from '../../shared/cloudGuardEnterprise';
+import {
+  buildDefaultComplianceState,
+  makeComplianceKey,
+} from '../../shared/cloudGuardCompliance';
+import { CLOUDGUARD_HIGH_SEVERITY_FINDINGS } from '../../shared/cloudGuardRemediation';
 
 export interface CloudGuardDemoPageProps {
   onSelectPlan: (planId: CloudGuardPlanId, cycle?: CloudGuardBillingCycle) => void;
@@ -57,12 +72,12 @@ export function CloudGuardDemoPage({
   const [scanState, setScanState] = useState<'idle' | 'scanning' | 'complete'>('idle');
   const [progress, setProgress] = useState(0);
   const [stageIndex, setStageIndex] = useState(0);
-  const [selectedFinding, setSelectedFinding] = useState<CloudGuardDemoFinding | null>(null);
-  const [scriptTab, setScriptTab] = useState<'terraform' | 'cli'>('terraform');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [postureTab, setPostureTab] = useState<'analytics' | 'compliance' | 'remediation'>(
     'analytics',
   );
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState<CloudGuardConnectedAccount[]>([]);
+  const [diffTarget, setDiffTarget] = useState<RemediationDiffTarget | null>(null);
 
   const timerRef = useRef<number | null>(null);
   const scenario = CLOUDGUARD_DEMO_SCENARIOS[provider];
@@ -84,7 +99,6 @@ export function CloudGuardDemoPage({
     setScanState('idle');
     setProgress(0);
     setStageIndex(0);
-    setSelectedFinding(null);
   };
 
   const handleRunScan = () => {
@@ -92,7 +106,6 @@ export function CloudGuardDemoPage({
     setScanState('scanning');
     setProgress(4);
     setStageIndex(0);
-    setSelectedFinding(null);
 
     let current = 4;
     timerRef.current = window.setInterval(() => {
@@ -108,16 +121,6 @@ export function CloudGuardDemoPage({
         setScanState('complete');
       }
     }, 110);
-  };
-
-  const handleCopyScript = async (text: string, id: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
-    } catch {
-      setCopiedId(null);
-    }
   };
 
   const criticalCount = scenario.findings.filter((f) => f.severity === 'critical').length;
@@ -164,13 +167,23 @@ export function CloudGuardDemoPage({
                 Terraform &amp; CLI remediation scripts.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onSelectPlan('free', 'monthly')}
-              className="px-5 py-2.5 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer whitespace-nowrap self-start lg:self-auto"
-            >
-              Start Free Account
-            </button>
+            <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+              <button
+                type="button"
+                onClick={() => setOnboardingOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#0f1a2e] hover:bg-[#172846] text-cyan-200 border border-cyan-500/50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                <span>Connect Cloud / Upload IaC</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectPlan('free', 'monthly')}
+                className="px-5 py-2.5 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Start Free Account
+              </button>
+            </div>
           </div>
         </div>
 
@@ -351,13 +364,39 @@ export function CloudGuardDemoPage({
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedFinding(finding);
-                          setScriptTab('terraform');
+                          const matchedMeta = CLOUDGUARD_HIGH_SEVERITY_FINDINGS.find(
+                            (f) => f.id === finding.id,
+                          );
+                          setDiffTarget({
+                            id: finding.id,
+                            title: finding.title,
+                            resourceLabel: finding.resourceId,
+                            providerLabel: provider.toUpperCase(),
+                            insecureCode: getInsecureConfigSnippet(finding.id, finding.resourceId),
+                            hardenedTerraform: finding.remediationTerraform,
+                            cliScript: finding.remediationCli,
+                            controlCodes: finding.compliance,
+                            onApplyFix: () => {
+                              try {
+                                const storageKey = 'cloudguard_compliance_matrix_v1:demo';
+                                const base = buildDefaultComplianceState();
+                                const raw = window.localStorage.getItem(storageKey);
+                                const merged = raw ? { ...base, ...JSON.parse(raw) } : base;
+                                for (const cid of matchedMeta?.controlIds ?? []) {
+                                  merged[makeComplianceKey(cid, provider)] = 'pass';
+                                }
+                                window.localStorage.setItem(storageKey, JSON.stringify(merged));
+                                window.dispatchEvent(new Event(CLOUDGUARD_COMPLIANCE_EVENT));
+                              } catch {
+                                // Ignore storage errors
+                              }
+                            },
+                          });
                         }}
                         className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#0f213d] hover:bg-cyan-600/25 border border-cyan-500/50 text-cyan-200 rounded-md transition-colors cursor-pointer whitespace-nowrap self-start lg:self-center"
                       >
                         <Terminal className="w-3.5 h-3.5" />
-                        <span>AI Auto-Fix Script</span>
+                        <span>1-Click AI Terraform &amp; CLI Fix</span>
                       </button>
                     </div>
                   );
@@ -366,6 +405,13 @@ export function CloudGuardDemoPage({
             </div>
           </section>
         )}
+
+        {/* Compliance Posture Dashboard (CIS, SOC2, ISO 27001, GDPR + PDF Export) */}
+        <CloudGuardCompliancePostureCard
+          scope="demo"
+          scopeLabel="CloudGuard AI Interactive Demo"
+          connectedAccountsCount={demoAccounts.length}
+        />
 
         {/* Posture Insights Switcher: Cloud Risk Analytics & CIS/SOC 2 Matrix */}
         <div className="space-y-4">
@@ -456,126 +502,27 @@ export function CloudGuardDemoPage({
         </section>
       </div>
 
-      {/* AI Auto-Fix Script Preview Modal */}
-      {selectedFinding && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`AI Auto-Fix Script for ${selectedFinding.title}`}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-2xl bg-[#0a1222] border border-cyan-500/50 rounded-xl shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#16243d] flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-mono text-cyan-400 uppercase tracking-wider">
-                  AI Auto-Fix Script Preview
-                </p>
-                <h3 className="text-base font-semibold text-white mt-0.5">
-                  {selectedFinding.title}
-                </h3>
-                <p className="text-xs font-mono text-slate-400 mt-0.5 break-all">
-                  {selectedFinding.resourceId}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close remediation modal"
-                onClick={() => setSelectedFinding(null)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-[#13223a] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <CloudGuardOnboardingModal
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        onConnectAccount={(acc) => setDemoAccounts((prev) => [acc, ...prev])}
+        onPreviewIaCFindingDiff={(finding: IaCScanFinding) =>
+          setDiffTarget({
+            id: finding.id,
+            title: finding.title,
+            resourceLabel: `Line ${finding.line} · ${finding.service}`,
+            providerLabel: finding.provider.toUpperCase(),
+            insecureCode: finding.insecureSnippet,
+            hardenedTerraform: finding.hardenedTerraform,
+            controlCodes: finding.controlCodes,
+          })
+        }
+      />
 
-            <div className="p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex p-1 bg-[#050a14] border border-[#1a2b47] rounded-md">
-                  <button
-                    type="button"
-                    onClick={() => setScriptTab('terraform')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer ${
-                      scriptTab === 'terraform'
-                        ? 'bg-cyan-600 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    Terraform HCL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setScriptTab('cli')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer ${
-                      scriptTab === 'cli'
-                        ? 'bg-cyan-600 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    Cloud CLI
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleCopyScript(
-                      scriptTab === 'terraform'
-                        ? selectedFinding.remediationTerraform
-                        : selectedFinding.remediationCli,
-                      `${selectedFinding.id}-${scriptTab}`,
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#0f1a2e] hover:bg-[#172846] text-slate-200 border border-[#243859] rounded-md cursor-pointer"
-                >
-                  {copiedId === `${selectedFinding.id}-${scriptTab}` ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span className="text-emerald-300">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Script</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <pre className="p-4 bg-[#050a14] border border-[#1a2b47] rounded-lg text-xs font-mono text-cyan-100 overflow-x-auto leading-relaxed whitespace-pre-wrap break-all">
-                <code>
-                  {scriptTab === 'terraform'
-                    ? selectedFinding.remediationTerraform
-                    : selectedFinding.remediationCli}
-                </code>
-              </pre>
-
-              <p className="text-[11px] text-slate-400">
-                Review and dry-run generated IaC/CLI patches (`terraform plan` or `--dry-run`) in
-                staging before applying to production cloud accounts.
-              </p>
-
-              <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-[#16243d]">
-                <button
-                  type="button"
-                  onClick={() => setSelectedFinding(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white border border-[#243859] rounded-md cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedFinding(null);
-                    onSelectPlan('professional', 'monthly');
-                  }}
-                  className="px-4 py-2 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md cursor-pointer"
-                >
-                  Unlock 1-Click Auto-Fix
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <CloudGuardRemediationDiffModal
+        target={diffTarget}
+        onClose={() => setDiffTarget(null)}
+      />
     </div>
   );
 }

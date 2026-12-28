@@ -17,6 +17,9 @@ import {
   Menu,
   Radar,
   Settings,
+  Shield,
+  ShieldAlert,
+  ShieldBan,
   ShieldCheck,
   Wrench,
   X,
@@ -36,6 +39,10 @@ export type DashboardRoute =
   | 'codit-audit'
   | 'cloudguard-ai'
   | 'vibe-code'
+  | 'phishguard-ai'
+  | 'promptguard-ai'
+  | 'webguard-ai'
+  | 'attacksurface-ai'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
@@ -62,6 +69,10 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   'codit-audit': 'Codit Audit',
   'cloudguard-ai': 'CloudGuard AI',
   'vibe-code': 'Vibe-Code Maintenance & Security',
+  'phishguard-ai': 'PhishGuard AI',
+  'promptguard-ai': 'PromptGuard AI',
+  'webguard-ai': 'WebGuard AI',
+  'attacksurface-ai': 'AttackSurface AI',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
@@ -126,6 +137,10 @@ export function DashboardLayout({
         { id: 'codit-audit', label: 'Codit Audit', icon: Code2 },
         { id: 'cloudguard-ai', label: 'CloudGuard AI', icon: Cloud },
         { id: 'vibe-code', label: 'Vibe-Code Security', icon: Wrench },
+        { id: 'phishguard-ai', label: 'PhishGuard AI', icon: ShieldAlert },
+        { id: 'promptguard-ai', label: 'PromptGuard AI', icon: ShieldBan },
+        { id: 'webguard-ai', label: 'WebGuard AI', icon: Shield },
+        { id: 'attacksurface-ai', label: 'AttackSurface AI', icon: Radar },
       ],
     },
     {

@@ -29,6 +29,12 @@ import {
   type CloudGuardRemediationFormat,
   type HighSeverityLevel,
 } from '../../shared/cloudGuardRemediation';
+import { getInsecureConfigSnippet } from '../../shared/cloudGuardEnterprise';
+import { CLOUDGUARD_COMPLIANCE_EVENT } from './CloudGuardCompliancePostureCard';
+import {
+  CloudGuardRemediationDiffModal,
+  type RemediationDiffTarget,
+} from './CloudGuardRemediationDiffModal';
 
 export interface CloudGuardRemediationPanelProps {
   scope: string;
@@ -70,6 +76,7 @@ function saveComplianceState(scope: string, state: CloudGuardComplianceStateMap)
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
     window.localStorage.setItem(`${COMPLIANCE_STORAGE_PREFIX}${scope}`, JSON.stringify(state));
+    window.dispatchEvent(new Event(CLOUDGUARD_COMPLIANCE_EVENT));
   } catch {
     // Ignore storage quota or private-mode errors gracefully
   }
@@ -112,6 +119,7 @@ export function CloudGuardRemediationPanel({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [generatedPulse, setGeneratedPulse] = useState<string | null>(null);
+  const [diffTarget, setDiffTarget] = useState<RemediationDiffTarget | null>(null);
 
   useEffect(() => {
     setComplianceState(loadComplianceState(scope));
@@ -173,11 +181,41 @@ export function CloudGuardRemediationPanel({
     }
   };
 
+  const markFindingFixed = (finding: CloudGuardRemediationFinding) => {
+    const next: CloudGuardComplianceStateMap = { ...complianceState };
+    for (const controlId of finding.controlIds) {
+      next[makeComplianceKey(controlId, finding.provider)] = 'pass';
+    }
+    setComplianceState(next);
+    saveComplianceState(scope, next);
+    showNotice(
+      `Marked ${finding.controlCodes.join(', ')} as Pass for ${finding.provider.toUpperCase()} in local matrix.`,
+    );
+  };
+
+  const openDiffForFinding = (finding: CloudGuardRemediationFinding) => {
+    const targetResource = resourceOverrides[finding.id] ?? finding.defaultResourceId;
+    const tfArtifact = generateRemediationScript(finding, 'terraform', targetResource);
+    const cliArtifact = generateRemediationScript(finding, 'cli', targetResource);
+    setDiffTarget({
+      id: finding.id,
+      title: finding.title,
+      resourceLabel: targetResource,
+      providerLabel: finding.provider.toUpperCase(),
+      insecureCode: getInsecureConfigSnippet(finding.id, targetResource),
+      hardenedTerraform: tfArtifact.content,
+      cliScript: cliArtifact.content,
+      controlCodes: finding.controlCodes,
+      onApplyFix: () => markFindingFixed(finding),
+    });
+  };
+
   const handleOneClickGenerate = (finding: CloudGuardRemediationFinding) => {
     setSelectedId(finding.id);
     setGeneratedPulse(finding.id);
     window.setTimeout(() => setGeneratedPulse((prev) => (prev === finding.id ? null : prev)), 900);
-    showNotice(`Generated ${getRemediationFormatMeta(format).label} script for ${finding.title}.`);
+    openDiffForFinding(finding);
+    showNotice(`Opened side-by-side remediation diff for ${finding.title}.`);
   };
 
   const handleBatchDownload = (targetFormat: CloudGuardRemediationFormat) => {
@@ -187,17 +225,7 @@ export function CloudGuardRemediationPanel({
     showNotice(`Downloaded ${bundle.filename} (${bundle.count} findings).`);
   };
 
-  const handleMarkFixedInMatrix = () => {
-    const next: CloudGuardComplianceStateMap = { ...complianceState };
-    for (const controlId of selectedFinding.controlIds) {
-      next[makeComplianceKey(controlId, selectedFinding.provider)] = 'pass';
-    }
-    setComplianceState(next);
-    saveComplianceState(scope, next);
-    showNotice(
-      `Marked ${selectedFinding.controlCodes.join(', ')} as Pass for ${selectedFinding.provider.toUpperCase()} in local matrix.`,
-    );
-  };
+  const handleMarkFixedInMatrix = () => markFindingFixed(selectedFinding);
 
   return (
     <section className="space-y-6">
@@ -494,6 +522,14 @@ export function CloudGuardRemediationPanel({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => openDiffForFinding(selectedFinding)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/50 rounded-md cursor-pointer"
+                >
+                  <FileCode2 className="w-3.5 h-3.5" />
+                  <span>Compare Diff</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => void handleCopy(artifact.content, `script-${selectedFinding.id}-${format}`)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#0f1a2e] hover:bg-[#172846] text-slate-200 border border-[#243859] rounded-md cursor-pointer"
                 >
@@ -580,6 +616,10 @@ export function CloudGuardRemediationPanel({
           </div>
         </div>
       </div>
+      <CloudGuardRemediationDiffModal
+        target={diffTarget}
+        onClose={() => setDiffTarget(null)}
+      />
     </section>
   );
 }

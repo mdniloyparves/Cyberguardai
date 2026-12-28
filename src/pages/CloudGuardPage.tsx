@@ -19,9 +19,16 @@ import {
 } from '../../shared/cloudGuard';
 import { AIRTM_RECEIVER_EMAIL, AIRTM_TRANSACTION_ID_PATTERN } from '../../shared/types';
 import { CloudGuardComplianceMatrix } from '../components/CloudGuardComplianceMatrix';
+import { CloudGuardCompliancePostureCard } from '../components/CloudGuardCompliancePostureCard';
+import { CloudGuardOnboardingModal } from '../components/CloudGuardOnboardingModal';
 import { CloudGuardPlansGrid } from '../components/CloudGuardPlansGrid';
+import {
+  CloudGuardRemediationDiffModal,
+  type RemediationDiffTarget,
+} from '../components/CloudGuardRemediationDiffModal';
 import { CloudGuardRemediationPanel } from '../components/CloudGuardRemediationPanel';
 import { CloudGuardRiskAnalytics } from '../components/CloudGuardRiskAnalytics';
+import type { CloudGuardConnectedAccount, IaCScanFinding } from '../../shared/cloudGuardEnterprise';
 import { useAuth } from '../contexts/AuthContext';
 import { sendPaymentToFormspree } from '../lib/http';
 import {
@@ -67,6 +74,49 @@ export function CloudGuardPage({
   const [checkoutPlan, setCheckoutPlan] = useState<Exclude<CloudGuardPlanId, 'free'> | null>(null);
   const [transactionId, setTransactionId] = useState('');
   const [notes, setNotes] = useState('');
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [diffTarget, setDiffTarget] = useState<RemediationDiffTarget | null>(null);
+  const [connectedAccounts, setConnectedAccounts] = useState<CloudGuardConnectedAccount[]>([]);
+
+  useEffect(() => {
+    const key = `cloudguard_connected_accounts_v1:${user?.uid || 'guest'}`;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setConnectedAccounts(parsed as CloudGuardConnectedAccount[]);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [user?.uid]);
+
+  const handleConnectAccount = (account: CloudGuardConnectedAccount) => {
+    setConnectedAccounts((prev) => {
+      const next = [account, ...prev].slice(0, 25);
+      try {
+        window.localStorage.setItem(
+          `cloudguard_connected_accounts_v1:${user?.uid || 'guest'}`,
+          JSON.stringify(next),
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handlePreviewIaCFindingDiff = (finding: IaCScanFinding) => {
+    setDiffTarget({
+      id: finding.id,
+      title: finding.title,
+      resourceLabel: `Line ${finding.line} · ${finding.service}`,
+      providerLabel: finding.provider.toUpperCase(),
+      insecureCode: finding.insecureSnippet,
+      hardenedTerraform: finding.hardenedTerraform,
+      controlCodes: finding.controlCodes,
+    });
+  };
 
   const loadData = useCallback(async () => {
     if (!user?.uid) return;
@@ -232,8 +282,16 @@ export function CloudGuardPage({
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
-              onClick={onOpenDemo}
+              onClick={() => setOnboardingOpen(true)}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              <span>Connect Cloud / Upload IaC</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDemo}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#0f1a2e] hover:bg-[#172846] text-slate-100 border border-[#243859] rounded-md transition-colors cursor-pointer"
             >
               <span>Try Demo Sandbox</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -371,7 +429,14 @@ export function CloudGuardPage({
       ) : activeTab === 'analytics' ? (
         <CloudGuardRiskAnalytics scope={user?.uid || 'guest'} />
       ) : activeTab === 'compliance' ? (
-        <CloudGuardComplianceMatrix scope={user?.uid || 'guest'} />
+        <div className="space-y-6">
+          <CloudGuardCompliancePostureCard
+            scope={user?.uid || 'guest'}
+            scopeLabel="CloudGuard AI Workspace"
+            connectedAccountsCount={connectedAccounts.length}
+          />
+          <CloudGuardComplianceMatrix scope={user?.uid || 'guest'} />
+        </div>
       ) : activeTab === 'workspace' ? (
         <section className="space-y-6">
           {!workspaceUnlocked ? (
@@ -403,6 +468,12 @@ export function CloudGuardPage({
             </div>
           ) : (
             <div className="space-y-6">
+              <CloudGuardCompliancePostureCard
+                scope={user?.uid || 'guest'}
+                scopeLabel="CloudGuard AI Workspace"
+                connectedAccountsCount={connectedAccounts.length}
+              />
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-[#0a1222]/90 border border-[#1a2b47] rounded-xl p-5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs text-slate-400">
@@ -410,9 +481,13 @@ export function CloudGuardPage({
                     <Server className="w-4 h-4 text-cyan-400" />
                   </div>
                   <p className="text-2xl font-semibold text-white font-mono tabular-nums">
-                    0 / {subscription && subscription.maxCloudAccounts < 0 ? '∞' : subscription?.maxCloudAccounts}
+                    {connectedAccounts.length} / {subscription && subscription.maxCloudAccounts < 0 ? '∞' : subscription?.maxCloudAccounts}
                   </p>
-                  <p className="text-[11px] text-slate-500">Connect read-only IAM role to start scanning</p>
+                  <p className="text-[11px] text-slate-500">
+                    {connectedAccounts.length > 0
+                      ? 'Read-only metadata & IaC configs linked'
+                      : 'Connect read-only IAM role to start scanning'}
+                  </p>
                 </div>
                 <div className="bg-[#0a1222]/90 border border-[#1a2b47] rounded-xl p-5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs text-slate-400">
@@ -431,12 +506,47 @@ export function CloudGuardPage({
                     <span>Live Connector Status</span>
                     <AlertTriangle className="w-4 h-4 text-amber-300" />
                   </div>
-                  <p className="text-lg font-semibold text-amber-200 mt-1">
-                    Awaiting Cloud IAM Link
+                  <p className={`text-lg font-semibold mt-1 ${connectedAccounts.length > 0 ? 'text-emerald-300' : 'text-amber-200'}`}>
+                    {connectedAccounts.length > 0 ? 'Read-Only Linked' : 'Awaiting Cloud IAM Link'}
                   </p>
-                  <p className="text-[11px] text-slate-500">No AWS, Azure, or GCP account connected yet</p>
+                  <p className="text-[11px] text-slate-500">
+                    {connectedAccounts.length > 0
+                      ? `${connectedAccounts.length} account(s) / IaC scan(s) registered`
+                      : 'No AWS, Azure, or GCP account connected yet'}
+                  </p>
                 </div>
               </div>
+
+              {connectedAccounts.length > 0 && (
+                <div className="bg-[#0a1222]/90 border border-[#1a2b47] rounded-xl overflow-hidden">
+                  <div className="px-6 py-3.5 border-b border-[#16243d] flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-white">Connected Cloud Identities &amp; IaC</h3>
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingOpen(true)}
+                      className="text-xs font-medium text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                    >
+                      + Add Another
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[#132138]">
+                    {connectedAccounts.map((acc) => (
+                      <div key={acc.id} className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-semibold text-white">
+                            {acc.label}{' '}
+                            <span className="font-mono text-[11px] text-cyan-300 uppercase ml-1">
+                              {acc.provider}
+                            </span>
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-400 break-all">{acc.identifier}</p>
+                        </div>
+                        <span className="text-emerald-400 font-medium">{acc.roleSummary}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="bg-[#0a1222]/90 border border-cyan-500/30 rounded-xl p-6 space-y-5">
                 <div>
@@ -675,6 +785,18 @@ export function CloudGuardPage({
       )}
 
       <p className="text-[11px] text-slate-500 leading-relaxed">{CLOUDGUARD_META.disclaimer}</p>
+
+      <CloudGuardOnboardingModal
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        onConnectAccount={handleConnectAccount}
+        onPreviewIaCFindingDiff={handlePreviewIaCFindingDiff}
+      />
+
+      <CloudGuardRemediationDiffModal
+        target={diffTarget}
+        onClose={() => setDiffTarget(null)}
+      />
     </div>
   );
 }

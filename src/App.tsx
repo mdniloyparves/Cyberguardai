@@ -9,6 +9,10 @@ import { SubscriptionCheckoutModal } from './components/SubscriptionCheckoutModa
 import type { CloudGuardBillingCycle, CloudGuardPlanId } from '../shared/cloudGuard';
 import type { CoditAuditPlanId } from '../shared/coditAudit';
 import type { VibeCodeBillingCycle, VibeCodePlanId } from '../shared/vibeCode';
+import type { PhishGuardBillingCycle, PhishGuardPlanId } from '../shared/phishGuard';
+import type { PromptGuardBillingCycle, PromptGuardPlanId } from '../shared/promptGuard';
+import type { WebGuardBillingCycle, WebGuardPlanId } from '../shared/webGuard';
+import type { AttackSurfaceBillingCycle, AttackSurfacePlanId } from '../shared/attackSurface';
 import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
@@ -44,6 +48,14 @@ import { ThreatCenterPage } from './pages/ThreatCenterPage';
 import { UrlScannerPage } from './pages/UrlScannerPage';
 import { VibeCodeDemoPage } from './pages/VibeCodeDemoPage';
 import { VibeCodePage } from './pages/VibeCodePage';
+import { PhishGuardDemoPage } from './pages/PhishGuardDemoPage';
+import { PhishGuardPage } from './pages/PhishGuardPage';
+import { PromptGuardDemoPage } from './pages/PromptGuardDemoPage';
+import { PromptGuardPage } from './pages/PromptGuardPage';
+import { WebGuardDemoPage } from './pages/WebGuardDemoPage';
+import { WebGuardPage } from './pages/WebGuardPage';
+import { AttackSurfaceDemoPage } from './pages/AttackSurfaceDemoPage';
+import { AttackSurfacePage } from './pages/AttackSurfacePage';
 
 import {
   buildDashboardPath,
@@ -94,6 +106,14 @@ function AppRouter() {
   const [pendingCloudGuardCycle, setPendingCloudGuardCycle] = useState<CloudGuardBillingCycle | null>(null);
   const [pendingVibeCodePlan, setPendingVibeCodePlan] = useState<VibeCodePlanId | null>(null);
   const [pendingVibeCodeCycle, setPendingVibeCodeCycle] = useState<VibeCodeBillingCycle | null>(null);
+  const [pendingPhishGuardPlan, setPendingPhishGuardPlan] = useState<PhishGuardPlanId | null>(null);
+  const [pendingPhishGuardCycle, setPendingPhishGuardCycle] = useState<PhishGuardBillingCycle | null>(null);
+  const [pendingPromptGuardPlan, setPendingPromptGuardPlan] = useState<PromptGuardPlanId | null>(null);
+  const [pendingPromptGuardCycle, setPendingPromptGuardCycle] = useState<PromptGuardBillingCycle | null>(null);
+  const [pendingWebGuardPlan, setPendingWebGuardPlan] = useState<WebGuardPlanId | null>(null);
+  const [pendingWebGuardCycle, setPendingWebGuardCycle] = useState<WebGuardBillingCycle | null>(null);
+  const [pendingAttackSurfacePlan, setPendingAttackSurfacePlan] = useState<AttackSurfacePlanId | null>(null);
+  const [pendingAttackSurfaceCycle, setPendingAttackSurfaceCycle] = useState<AttackSurfaceBillingCycle | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
 
   const openCheckout = (plan: PlanId = 'pro') => {
@@ -302,6 +322,105 @@ function AppRouter() {
     pushUrl(buildPublicPath('vibe-code-demo'));
   };
 
+  const openPhishGuard = (planId?: PhishGuardPlanId, cycle?: PhishGuardBillingCycle) => {
+    if (planId) {
+      setPendingPhishGuardPlan(planId);
+    }
+    if (cycle) {
+      setPendingPhishGuardCycle(cycle);
+    }
+    if (user) {
+      navigateDashboard('phishguard-ai');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'phishguard-ai', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openPhishGuardDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('phishguard-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('phishguard-demo'));
+  };
+
+  const openPromptGuard = (planId?: PromptGuardPlanId, cycle?: PromptGuardBillingCycle) => {
+    if (planId) {
+      setPendingPromptGuardPlan(planId);
+    }
+    if (cycle) {
+      setPendingPromptGuardCycle(cycle);
+    }
+    if (user) {
+      navigateDashboard('promptguard-ai');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'promptguard-ai', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openPromptGuardDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('promptguard-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('promptguard-demo'));
+  };
+
+  const openWebGuard = (planId?: WebGuardPlanId, cycle?: WebGuardBillingCycle) => {
+    if (planId) {
+      setPendingWebGuardPlan(planId);
+    }
+    if (cycle) {
+      setPendingWebGuardCycle(cycle);
+    }
+    if (user) {
+      navigateDashboard('webguard-ai');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'webguard-ai', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openWebGuardDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('webguard-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('webguard-demo'));
+  };
+
+  const openAttackSurface = (
+    planId?: AttackSurfacePlanId,
+    cycle?: AttackSurfaceBillingCycle,
+  ) => {
+    if (planId === 'enterprise') {
+      navigatePublic('contact');
+      return;
+    }
+    if (planId) setPendingAttackSurfacePlan(planId);
+    if (cycle) setPendingAttackSurfaceCycle(cycle);
+    if (user) {
+      navigateDashboard('attacksurface-ai');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'attacksurface-ai', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openAttackSurfaceDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('attacksurface-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('attacksurface-demo'));
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#050a14] text-slate-300 flex items-center justify-center">
@@ -419,6 +538,94 @@ function AppRouter() {
               }}
             />
           )}
+          {dashboardRoute === 'phishguard-ai' && (
+            <PhishGuardPage
+              initialPlan={pendingPhishGuardPlan}
+              initialCycle={pendingPhishGuardCycle}
+              onConsumeInitialPlan={() => {
+                setPendingPhishGuardPlan(null);
+                setPendingPhishGuardCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('phishguard-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('phishguard-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
+          {dashboardRoute === 'promptguard-ai' && (
+            <PromptGuardPage
+              initialPlan={pendingPromptGuardPlan}
+              initialCycle={pendingPromptGuardCycle}
+              onConsumeInitialPlan={() => {
+                setPendingPromptGuardPlan(null);
+                setPendingPromptGuardCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('promptguard-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('promptguard-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
+          {dashboardRoute === 'webguard-ai' && (
+            <WebGuardPage
+              initialPlan={pendingWebGuardPlan}
+              initialCycle={pendingWebGuardCycle}
+              onConsumeInitialPlan={() => {
+                setPendingWebGuardPlan(null);
+                setPendingWebGuardCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('webguard-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('webguard-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
+          {dashboardRoute === 'attacksurface-ai' && (
+            <AttackSurfacePage
+              initialPlan={pendingAttackSurfacePlan}
+              initialCycle={pendingAttackSurfaceCycle}
+              onConsumeInitialPlan={() => {
+                setPendingAttackSurfacePlan(null);
+                setPendingAttackSurfaceCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('attacksurface-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('attacksurface-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -447,6 +654,10 @@ function AppRouter() {
       onOpenCoditAudit={() => openCoditAudit()}
       onOpenCloudGuard={() => openCloudGuardAI()}
       onOpenVibeCode={() => openVibeCode()}
+      onOpenPhishGuard={() => openPhishGuard()}
+      onOpenPromptGuard={() => openPromptGuard()}
+      onOpenWebGuard={() => openWebGuard()}
+      onOpenAttackSurface={() => openAttackSurface()}
     >
       <PageTransition transitionKey={`pub-${publicRoute}`}>
         {publicRoute === 'home' && (
@@ -460,6 +671,14 @@ function AppRouter() {
             onOpenCloudGuardDemo={openCloudGuardDemo}
             onOpenVibeCode={openVibeCode}
             onOpenVibeCodeDemo={openVibeCodeDemo}
+            onOpenPhishGuard={openPhishGuard}
+            onOpenPhishGuardDemo={openPhishGuardDemo}
+            onOpenPromptGuard={openPromptGuard}
+            onOpenPromptGuardDemo={openPromptGuardDemo}
+            onOpenWebGuard={openWebGuard}
+            onOpenWebGuardDemo={openWebGuardDemo}
+            onOpenAttackSurface={openAttackSurface}
+            onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
           />
         )}
         {publicRoute === 'product' && (
@@ -472,6 +691,14 @@ function AppRouter() {
             onOpenCloudGuardDemo={openCloudGuardDemo}
             onOpenVibeCode={openVibeCode}
             onOpenVibeCodeDemo={openVibeCodeDemo}
+            onOpenPhishGuard={openPhishGuard}
+            onOpenPhishGuardDemo={openPhishGuardDemo}
+            onOpenPromptGuard={openPromptGuard}
+            onOpenPromptGuardDemo={openPromptGuardDemo}
+            onOpenWebGuard={openWebGuard}
+            onOpenWebGuardDemo={openWebGuardDemo}
+            onOpenAttackSurface={openAttackSurface}
+            onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
           />
         )}
         {publicRoute === 'cloudguard-demo' && (
@@ -486,6 +713,31 @@ function AppRouter() {
             onStartPlan={(planId, cycle) => openVibeCode(planId, cycle)}
           />
         )}
+        {publicRoute === 'phishguard-demo' && (
+          <PhishGuardDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openPhishGuard(planId, cycle)}
+          />
+        )}
+        {publicRoute === 'promptguard-demo' && (
+          <PromptGuardDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openPromptGuard(planId, cycle)}
+          />
+        )}
+        {publicRoute === 'webguard-demo' && (
+          <WebGuardDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openWebGuard(planId, cycle)}
+          />
+        )}
+        {publicRoute === 'attacksurface-demo' && (
+          <AttackSurfaceDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openAttackSurface(planId, cycle)}
+            onContactSales={() => navigatePublic('contact')}
+          />
+        )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
         {publicRoute === 'pricing' && (
           <PricingPage
@@ -496,6 +748,14 @@ function AppRouter() {
             onOpenCloudGuardDemo={openCloudGuardDemo}
             onOpenVibeCode={openVibeCode}
             onOpenVibeCodeDemo={openVibeCodeDemo}
+            onOpenPhishGuard={openPhishGuard}
+            onOpenPhishGuardDemo={openPhishGuardDemo}
+            onOpenPromptGuard={openPromptGuard}
+            onOpenPromptGuardDemo={openPromptGuardDemo}
+            onOpenWebGuard={openWebGuard}
+            onOpenWebGuardDemo={openWebGuardDemo}
+            onOpenAttackSurface={openAttackSurface}
+            onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
           />
         )}
         {publicRoute === 'about' && <AboutPage />}

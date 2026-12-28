@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, Cloud, Code2, Cpu, Menu, ShieldCheck, Wrench, X } from 'lucide-react';
+import { ChevronDown, Cloud, Code2, Cpu, Menu, Radar, Shield, ShieldAlert, ShieldBan, ShieldCheck, Wrench, X } from 'lucide-react';
 import { LogoReticle } from './MotionGraphics';
 import { CONTACT_EMAIL } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
@@ -19,7 +19,11 @@ export type PublicRoute =
   | 'reset-password'
   | 'promo'
   | 'cloudguard-demo'
-  | 'vibe-code-demo';
+  | 'vibe-code-demo'
+  | 'phishguard-demo'
+  | 'promptguard-demo'
+  | 'webguard-demo'
+  | 'attacksurface-demo';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;
@@ -29,6 +33,10 @@ interface PublicLayoutProps {
   onOpenCoditAudit?: () => void;
   onOpenCloudGuard?: () => void;
   onOpenVibeCode?: () => void;
+  onOpenPhishGuard?: () => void;
+  onOpenPromptGuard?: () => void;
+  onOpenWebGuard?: () => void;
+  onOpenAttackSurface?: () => void;
   children: React.ReactNode;
 }
 
@@ -40,6 +48,10 @@ export function PublicLayout({
   onOpenCoditAudit,
   onOpenCloudGuard,
   onOpenVibeCode,
+  onOpenPhishGuard,
+  onOpenPromptGuard,
+  onOpenWebGuard,
+  onOpenAttackSurface,
   children,
 }: PublicLayoutProps) {
   const { user } = useAuth();
@@ -123,7 +135,11 @@ export function PublicLayout({
                     className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-0.5 border-b ${
                       currentRoute === 'product' ||
                       currentRoute === 'cloudguard-demo' ||
-                      currentRoute === 'vibe-code-demo'
+                      currentRoute === 'vibe-code-demo' ||
+                      currentRoute === 'phishguard-demo' ||
+                      currentRoute === 'promptguard-demo' ||
+                      currentRoute === 'webguard-demo' ||
+                      currentRoute === 'attacksurface-demo'
                         ? 'text-white border-blue-500'
                         : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
                     }`}
@@ -218,6 +234,70 @@ export function PublicLayout({
                             <p className="text-[11px] text-slate-400">Audit &amp; patch AI-generated codebases</p>
                           </div>
                         </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenPhishGuard ? onOpenPhishGuard() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">PhishGuard AI</p>
+                            <p className="text-[11px] text-slate-400">Phishing, spoofing &amp; deepfake scams</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenPromptGuard ? onOpenPromptGuard() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <ShieldBan className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">PromptGuard AI</p>
+                            <p className="text-[11px] text-slate-400">LLM firewall &amp; jailbreak blocker</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenWebGuard ? onOpenWebGuard() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Shield className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">WebGuard AI</p>
+                            <p className="text-[11px] text-slate-400">WAF, OWASP &amp; bot mitigation</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenAttackSurface ? onOpenAttackSurface() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Radar className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">AttackSurface AI</p>
+                            <p className="text-[11px] text-slate-400">External attack surface &amp; EASM</p>
+                          </div>
+                        </button>
                         <div className="border-t border-[#16243d] pt-1 mt-1 space-y-1">
                           <button
                             type="button"
@@ -234,6 +314,38 @@ export function PublicLayout({
                             className="w-full text-left px-3 py-2 rounded-lg bg-emerald-950/40 hover:bg-emerald-900/50 text-xs font-semibold text-emerald-300 transition-colors cursor-pointer"
                           >
                             Try Vibe-Code Security Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('phishguard-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-red-950/40 hover:bg-red-900/50 text-xs font-semibold text-red-300 transition-colors cursor-pointer"
+                          >
+                            Try PhishGuard AI Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('promptguard-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-violet-950/45 hover:bg-violet-900/55 text-xs font-semibold text-violet-300 transition-colors cursor-pointer"
+                          >
+                            Try PromptGuard AI Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('webguard-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-sky-950/45 hover:bg-sky-900/55 text-xs font-semibold text-sky-300 transition-colors cursor-pointer"
+                          >
+                            Try WebGuard AI Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('attacksurface-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-cyan-950/45 hover:bg-cyan-900/55 text-xs font-semibold text-cyan-200 transition-colors cursor-pointer"
+                          >
+                            Try AttackSurface AI Demo &rarr;
                           </button>
                         </div>
                       </div>
@@ -350,6 +462,78 @@ export function PublicLayout({
               >
                 Try Vibe-Code Security Demo &rarr;
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenPhishGuard ? onOpenPhishGuard() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-red-300 hover:text-red-200 py-1"
+              >
+                PhishGuard AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('phishguard-demo')}
+                className="block w-full text-left text-xs font-semibold text-red-400 hover:text-red-300 py-1"
+              >
+                Try PhishGuard AI Demo &rarr;
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenPromptGuard ? onOpenPromptGuard() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-violet-300 hover:text-violet-200 py-1"
+              >
+                PromptGuard AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('promptguard-demo')}
+                className="block w-full text-left text-xs font-semibold text-violet-400 hover:text-violet-300 py-1"
+              >
+                Try PromptGuard AI Demo &rarr;
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenWebGuard ? onOpenWebGuard() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-sky-300 hover:text-sky-200 py-1"
+              >
+                WebGuard AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('webguard-demo')}
+                className="block w-full text-left text-xs font-semibold text-sky-400 hover:text-sky-300 py-1"
+              >
+                Try WebGuard AI Demo &rarr;
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenAttackSurface ? onOpenAttackSurface() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-cyan-200 hover:text-cyan-100 py-1"
+              >
+                AttackSurface AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('attacksurface-demo')}
+                className="block w-full text-left text-xs font-semibold text-cyan-300 hover:text-cyan-200 py-1"
+              >
+                Try AttackSurface AI Demo &rarr;
+              </button>
             </div>
             {onOpenCheckout && (
               <button
@@ -428,6 +612,18 @@ export function PublicLayout({
             </button>
             <button type="button" onClick={() => handleNav('vibe-code-demo')} className="block text-emerald-400 hover:text-emerald-300 transition-colors">
               Vibe-Code Security Demo
+            </button>
+            <button type="button" onClick={() => handleNav('phishguard-demo')} className="block text-red-400 hover:text-red-300 transition-colors">
+              PhishGuard AI Demo
+            </button>
+            <button type="button" onClick={() => handleNav('promptguard-demo')} className="block text-violet-400 hover:text-violet-300 transition-colors">
+              PromptGuard AI Demo
+            </button>
+            <button type="button" onClick={() => handleNav('webguard-demo')} className="block text-sky-400 hover:text-sky-300 transition-colors">
+              WebGuard AI Demo
+            </button>
+            <button type="button" onClick={() => handleNav('attacksurface-demo')} className="block text-cyan-300 hover:text-cyan-200 transition-colors">
+              AttackSurface AI Demo
             </button>
             <button type="button" onClick={() => handleNav('promo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
               Promo Video (30s)

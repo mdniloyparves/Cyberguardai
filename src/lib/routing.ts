@@ -39,6 +39,18 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/cloudguard-ai/demo': 'cloudguard-demo',
   '/products/vibe-code/demo': 'vibe-code-demo',
   '/vibe-code/demo': 'vibe-code-demo',
+  '/products/phishguard-ai/demo': 'phishguard-demo',
+  '/phishguard-ai/demo': 'phishguard-demo',
+  '/phishguard/demo': 'phishguard-demo',
+  '/products/promptguard-ai/demo': 'promptguard-demo',
+  '/promptguard-ai/demo': 'promptguard-demo',
+  '/promptguard/demo': 'promptguard-demo',
+  '/products/webguard-ai/demo': 'webguard-demo',
+  '/webguard-ai/demo': 'webguard-demo',
+  '/webguard/demo': 'webguard-demo',
+  '/products/attacksurface-ai/demo': 'attacksurface-demo',
+  '/attacksurface-ai/demo': 'attacksurface-demo',
+  '/attacksurface/demo': 'attacksurface-demo',
 };
 
 const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
@@ -79,6 +91,22 @@ const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
   '/vibecode': 'vibe-code',
   '/dashboard/vibe-code': 'vibe-code',
   '/dashboard/vibecode': 'vibe-code',
+  '/phishguard-ai': 'phishguard-ai',
+  '/phishguard': 'phishguard-ai',
+  '/dashboard/phishguard-ai': 'phishguard-ai',
+  '/dashboard/phishguard': 'phishguard-ai',
+  '/promptguard-ai': 'promptguard-ai',
+  '/promptguard': 'promptguard-ai',
+  '/dashboard/promptguard-ai': 'promptguard-ai',
+  '/dashboard/promptguard': 'promptguard-ai',
+  '/webguard-ai': 'webguard-ai',
+  '/webguard': 'webguard-ai',
+  '/dashboard/webguard-ai': 'webguard-ai',
+  '/dashboard/webguard': 'webguard-ai',
+  '/attacksurface-ai': 'attacksurface-ai',
+  '/attacksurface': 'attacksurface-ai',
+  '/dashboard/attacksurface-ai': 'attacksurface-ai',
+  '/dashboard/attacksurface': 'attacksurface-ai',
 };
 
 export type ParsedAppPath =
@@ -154,5 +182,9 @@ export function buildPublicPath(route: PublicRoute): string {
   if (route === 'home') return '/';
   if (route === 'cloudguard-demo') return '/products/cloudguard-ai/demo';
   if (route === 'vibe-code-demo') return '/products/vibe-code/demo';
+  if (route === 'phishguard-demo') return '/products/phishguard-ai/demo';
+  if (route === 'promptguard-demo') return '/products/promptguard-ai/demo';
+  if (route === 'webguard-demo') return '/products/webguard-ai/demo';
+  if (route === 'attacksurface-demo') return '/products/attacksurface-ai/demo';
   return `/${route}`;
 }
