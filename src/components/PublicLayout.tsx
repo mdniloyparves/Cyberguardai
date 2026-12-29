@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, Cloud, Code2, Cpu, Menu, Radar, Shield, ShieldAlert, ShieldBan, ShieldCheck, Wrench, X } from 'lucide-react';
+import { Bot, ChevronDown, Cloud, Code2, Cpu, Menu, Radar, Shield, ShieldAlert, ShieldBan, ShieldCheck, Wrench, X } from 'lucide-react';
 import { LogoReticle } from './MotionGraphics';
 import { CONTACT_EMAIL } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
@@ -23,7 +23,8 @@ export type PublicRoute =
   | 'phishguard-demo'
   | 'promptguard-demo'
   | 'webguard-demo'
-  | 'attacksurface-demo';
+  | 'attacksurface-demo'
+  | 'botblocker-demo';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;
@@ -37,6 +38,7 @@ interface PublicLayoutProps {
   onOpenPromptGuard?: () => void;
   onOpenWebGuard?: () => void;
   onOpenAttackSurface?: () => void;
+  onOpenBotBlocker?: () => void;
   children: React.ReactNode;
 }
 
@@ -52,6 +54,7 @@ export function PublicLayout({
   onOpenPromptGuard,
   onOpenWebGuard,
   onOpenAttackSurface,
+  onOpenBotBlocker,
   children,
 }: PublicLayoutProps) {
   const { user } = useAuth();
@@ -139,7 +142,8 @@ export function PublicLayout({
                       currentRoute === 'phishguard-demo' ||
                       currentRoute === 'promptguard-demo' ||
                       currentRoute === 'webguard-demo' ||
-                      currentRoute === 'attacksurface-demo'
+                      currentRoute === 'attacksurface-demo' ||
+                      currentRoute === 'botblocker-demo'
                         ? 'text-white border-blue-500'
                         : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
                     }`}
@@ -298,6 +302,22 @@ export function PublicLayout({
                             <p className="text-[11px] text-slate-400">External attack surface &amp; EASM</p>
                           </div>
                         </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenBotBlocker ? onOpenBotBlocker() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Bot className="w-4 h-4 text-[#06B6D4] shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">BotBlocker AI</p>
+                            <p className="text-[11px] text-slate-400">Bot mitigation &amp; traffic defense</p>
+                          </div>
+                        </button>
                         <div className="border-t border-[#16243d] pt-1 mt-1 space-y-1">
                           <button
                             type="button"
@@ -346,6 +366,14 @@ export function PublicLayout({
                             className="w-full text-left px-3 py-2 rounded-lg bg-cyan-950/45 hover:bg-cyan-900/55 text-xs font-semibold text-cyan-200 transition-colors cursor-pointer"
                           >
                             Try AttackSurface AI Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('botblocker-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-[#090D16] hover:bg-[#111827] border border-[#06B6D4]/30 text-xs font-semibold text-[#06B6D4] transition-colors cursor-pointer"
+                          >
+                            Try BotBlocker AI Demo &rarr;
                           </button>
                         </div>
                       </div>
@@ -534,6 +562,24 @@ export function PublicLayout({
               >
                 Try AttackSurface AI Demo &rarr;
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenBotBlocker ? onOpenBotBlocker() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-[#06B6D4] hover:text-cyan-200 py-1"
+              >
+                BotBlocker AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('botblocker-demo')}
+                className="block w-full text-left text-xs font-semibold text-[#10B981] hover:text-emerald-300 py-1"
+              >
+                Try BotBlocker AI Demo &rarr;
+              </button>
             </div>
             {onOpenCheckout && (
               <button
@@ -624,6 +670,9 @@ export function PublicLayout({
             </button>
             <button type="button" onClick={() => handleNav('attacksurface-demo')} className="block text-cyan-300 hover:text-cyan-200 transition-colors">
               AttackSurface AI Demo
+            </button>
+            <button type="button" onClick={() => handleNav('botblocker-demo')} className="block text-[#06B6D4] hover:text-cyan-300 transition-colors">
+              BotBlocker AI Demo
             </button>
             <button type="button" onClick={() => handleNav('promo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
               Promo Video (30s)

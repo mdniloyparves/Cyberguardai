@@ -13,6 +13,7 @@ import type { PhishGuardBillingCycle, PhishGuardPlanId } from '../shared/phishGu
 import type { PromptGuardBillingCycle, PromptGuardPlanId } from '../shared/promptGuard';
 import type { WebGuardBillingCycle, WebGuardPlanId } from '../shared/webGuard';
 import type { AttackSurfaceBillingCycle, AttackSurfacePlanId } from '../shared/attackSurface';
+import type { BotBlockerBillingCycle, BotBlockerPlanId } from '../shared/botBlocker';
 import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
@@ -56,6 +57,8 @@ import { WebGuardDemoPage } from './pages/WebGuardDemoPage';
 import { WebGuardPage } from './pages/WebGuardPage';
 import { AttackSurfaceDemoPage } from './pages/AttackSurfaceDemoPage';
 import { AttackSurfacePage } from './pages/AttackSurfacePage';
+import { BotBlockerDemoPage } from './pages/BotBlockerDemoPage';
+import { BotBlockerPage } from './pages/BotBlockerPage';
 
 import {
   buildDashboardPath,
@@ -114,6 +117,8 @@ function AppRouter() {
   const [pendingWebGuardCycle, setPendingWebGuardCycle] = useState<WebGuardBillingCycle | null>(null);
   const [pendingAttackSurfacePlan, setPendingAttackSurfacePlan] = useState<AttackSurfacePlanId | null>(null);
   const [pendingAttackSurfaceCycle, setPendingAttackSurfaceCycle] = useState<AttackSurfaceBillingCycle | null>(null);
+  const [pendingBotBlockerPlan, setPendingBotBlockerPlan] = useState<BotBlockerPlanId | null>(null);
+  const [pendingBotBlockerCycle, setPendingBotBlockerCycle] = useState<BotBlockerBillingCycle | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
 
   const openCheckout = (plan: PlanId = 'pro') => {
@@ -421,6 +426,29 @@ function AppRouter() {
     pushUrl(buildPublicPath('attacksurface-demo'));
   };
 
+  const openBotBlocker = (
+    planId?: BotBlockerPlanId,
+    cycle?: BotBlockerBillingCycle,
+  ) => {
+    if (planId) setPendingBotBlockerPlan(planId);
+    if (cycle) setPendingBotBlockerCycle(cycle);
+    if (user) {
+      navigateDashboard('botblocker-ai');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'botblocker-ai', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openBotBlockerDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('botblocker-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('botblocker-demo'));
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#050a14] text-slate-300 flex items-center justify-center">
@@ -626,6 +654,28 @@ function AppRouter() {
               }}
             />
           )}
+          {dashboardRoute === 'botblocker-ai' && (
+            <BotBlockerPage
+              initialPlan={pendingBotBlockerPlan}
+              initialCycle={pendingBotBlockerCycle}
+              onConsumeInitialPlan={() => {
+                setPendingBotBlockerPlan(null);
+                setPendingBotBlockerCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('botblocker-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('botblocker-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -658,6 +708,7 @@ function AppRouter() {
       onOpenPromptGuard={() => openPromptGuard()}
       onOpenWebGuard={() => openWebGuard()}
       onOpenAttackSurface={() => openAttackSurface()}
+      onOpenBotBlocker={() => openBotBlocker()}
     >
       <PageTransition transitionKey={`pub-${publicRoute}`}>
         {publicRoute === 'home' && (
@@ -679,6 +730,8 @@ function AppRouter() {
             onOpenWebGuardDemo={openWebGuardDemo}
             onOpenAttackSurface={openAttackSurface}
             onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
+            onOpenBotBlocker={openBotBlocker}
+            onOpenBotBlockerDemo={openBotBlockerDemo}
           />
         )}
         {publicRoute === 'product' && (
@@ -699,6 +752,8 @@ function AppRouter() {
             onOpenWebGuardDemo={openWebGuardDemo}
             onOpenAttackSurface={openAttackSurface}
             onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
+            onOpenBotBlocker={openBotBlocker}
+            onOpenBotBlockerDemo={openBotBlockerDemo}
           />
         )}
         {publicRoute === 'cloudguard-demo' && (
@@ -738,6 +793,13 @@ function AppRouter() {
             onContactSales={() => navigatePublic('contact')}
           />
         )}
+        {publicRoute === 'botblocker-demo' && (
+          <BotBlockerDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openBotBlocker(planId, cycle)}
+            onContactSales={() => navigatePublic('contact')}
+          />
+        )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
         {publicRoute === 'pricing' && (
           <PricingPage
@@ -756,6 +818,8 @@ function AppRouter() {
             onOpenWebGuardDemo={openWebGuardDemo}
             onOpenAttackSurface={openAttackSurface}
             onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
+            onOpenBotBlocker={openBotBlocker}
+            onOpenBotBlockerDemo={openBotBlockerDemo}
           />
         )}
         {publicRoute === 'about' && <AboutPage />}

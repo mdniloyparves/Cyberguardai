@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Bot,
   BotMessageSquare,
   Cloud,
   Code2,
@@ -43,6 +44,7 @@ export type DashboardRoute =
   | 'promptguard-ai'
   | 'webguard-ai'
   | 'attacksurface-ai'
+  | 'botblocker-ai'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
@@ -73,6 +75,7 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   'promptguard-ai': 'PromptGuard AI',
   'webguard-ai': 'WebGuard AI',
   'attacksurface-ai': 'AttackSurface AI',
+  'botblocker-ai': 'BotBlocker AI',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
@@ -141,6 +144,7 @@ export function DashboardLayout({
         { id: 'promptguard-ai', label: 'PromptGuard AI', icon: ShieldBan },
         { id: 'webguard-ai', label: 'WebGuard AI', icon: Shield },
         { id: 'attacksurface-ai', label: 'AttackSurface AI', icon: Radar },
+        { id: 'botblocker-ai', label: 'BotBlocker AI', icon: Bot },
       ],
     },
     {

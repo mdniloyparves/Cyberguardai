@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowRight, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Radar, Server, Shield, ShieldAlert, ShieldBan, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bot, CheckCircle2, Cloud, Code2, Cpu, CreditCard, FileCheck2, Link2, MailWarning, Radar, Server, Shield, ShieldAlert, ShieldBan, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
 import {
   CLOUDGUARD_META,
   type CloudGuardBillingCycle,
@@ -33,6 +33,11 @@ import {
   type AttackSurfacePlanId,
 } from '../../shared/attackSurface';
 import {
+  BOTBLOCKER_META,
+  type BotBlockerBillingCycle,
+  type BotBlockerPlanId,
+} from '../../shared/botBlocker';
+import {
   CONTACT_EMAIL,
   SUBSCRIPTION_PLANS,
   type ContactNotifyResponse,
@@ -47,6 +52,7 @@ import { PromptGuardPlansGrid } from '../components/PromptGuardPlansGrid';
 import { VibeCodePlansGrid } from '../components/VibeCodePlansGrid';
 import { WebGuardPlansGrid } from '../components/WebGuardPlansGrid';
 import { AttackSurfacePlansGrid } from '../components/AttackSurfacePlansGrid';
+import { BotBlockerPlansGrid } from '../components/BotBlockerPlansGrid';
 import { FaqSection } from '../components/FaqSection';
 import {
   AmbientGridBackdrop,
@@ -115,6 +121,8 @@ export function HomePage({
   onOpenWebGuardDemo,
   onOpenAttackSurface,
   onOpenAttackSurfaceDemo,
+  onOpenBotBlocker,
+  onOpenBotBlockerDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: () => void;
@@ -133,6 +141,8 @@ export function HomePage({
   onOpenWebGuardDemo?: () => void;
   onOpenAttackSurface?: (planId?: AttackSurfacePlanId, cycle?: AttackSurfaceBillingCycle) => void;
   onOpenAttackSurfaceDemo?: () => void;
+  onOpenBotBlocker?: (planId?: BotBlockerPlanId, cycle?: BotBlockerBillingCycle) => void;
+  onOpenBotBlockerDemo?: () => void;
 }) {
   const { user } = useAuth();
 
@@ -762,6 +772,71 @@ export function HomePage({
         </RevealBlock>
       </section>
 
+      {/* BotBlocker AI Flagship Showcase Section */}
+      <section className="max-w-7xl mx-auto px-6 pb-16">
+        <RevealBlock className="bg-[#090D16] border border-[#06B6D4]/45 rounded-xl p-8 lg:p-10 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex items-start gap-3">
+                <Bot className="w-6 h-6 text-[#06B6D4] shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-mono text-[#06B6D4] mb-1 uppercase tracking-wider">
+                    Flagship · {BOTBLOCKER_META.category}
+                  </p>
+                  <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
+                    {BOTBLOCKER_META.name}
+                  </h2>
+                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                    {BOTBLOCKER_META.tagline}
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
+                    {BOTBLOCKER_META.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenBotBlockerDemo
+                    ? onOpenBotBlockerDemo()
+                    : onNavigate('botblocker-demo')
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#06B6D4] hover:bg-cyan-400 text-[#090D16] rounded-md transition-colors cursor-pointer"
+              >
+                <span>Try Live Demo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenBotBlocker ? onOpenBotBlocker() : onNavigate('product'))}
+                className="px-5 py-2.5 text-sm font-medium text-[#10B981] hover:text-emerald-200 border border-[#10B981]/40 hover:border-[#10B981] bg-[#111827] rounded-md transition-colors cursor-pointer"
+              >
+                View Plans
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-slate-800">
+            {[
+              { icon: Bot, text: 'Live traffic monitor: humans vs. malicious bots' },
+              { icon: AlertTriangle, text: 'Real-time IP blocking table & threat scores' },
+              { icon: ShieldCheck, text: 'AI behavioral rules for login & checkout carding' },
+              { icon: Code2, text: '1-click JS snippet & API key generator' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </RevealBlock>
+      </section>
+
       {/* Capabilities Asymmetric Bento */}
       <section className="max-w-7xl mx-auto px-6 py-20 border-t border-[#16243d]">
         <RevealBlock className="max-w-2xl mb-12">
@@ -984,6 +1059,8 @@ export function PricingPage({
   onOpenWebGuardDemo,
   onOpenAttackSurface,
   onOpenAttackSurfaceDemo,
+  onOpenBotBlocker,
+  onOpenBotBlockerDemo,
 }: {
   onNavigate: (route: PublicRoute | 'dashboard') => void;
   onOpenCheckout?: (planId: PlanId) => void;
@@ -1000,6 +1077,8 @@ export function PricingPage({
   onOpenWebGuardDemo?: () => void;
   onOpenAttackSurface?: (planId?: AttackSurfacePlanId, cycle?: AttackSurfaceBillingCycle) => void;
   onOpenAttackSurfaceDemo?: () => void;
+  onOpenBotBlocker?: (planId?: BotBlockerPlanId, cycle?: BotBlockerBillingCycle) => void;
+  onOpenBotBlockerDemo?: () => void;
 }) {
   const [cloudGuardCycle, setCloudGuardCycle] = useState<CloudGuardBillingCycle>('monthly');
   const [vibeCodeCycle, setVibeCodeCycle] = useState<VibeCodeBillingCycle>('monthly');
@@ -1007,6 +1086,7 @@ export function PricingPage({
   const [promptGuardCycle, setPromptGuardCycle] = useState<PromptGuardBillingCycle>('monthly');
   const [webGuardCycle, setWebGuardCycle] = useState<WebGuardBillingCycle>('monthly');
   const [attackSurfaceCycle, setAttackSurfaceCycle] = useState<AttackSurfaceBillingCycle>('monthly');
+  const [botBlockerCycle, setBotBlockerCycle] = useState<BotBlockerBillingCycle>('monthly');
   const plans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -1362,6 +1442,51 @@ export function PricingPage({
           onSelectPlan={(planId, cycle) => {
             if (onOpenAttackSurface) {
               onOpenAttackSurface(planId, cycle);
+            } else {
+              onNavigate('register');
+            }
+          }}
+          onContactSales={() => onNavigate('contact')}
+        />
+      </div>
+
+      {/* BotBlocker AI 4-Tier Pricing Section */}
+      <div className="mt-20 pt-16 border-t border-[#16243d] space-y-8 bg-[#090D16] -mx-6 px-6 py-12 rounded-2xl">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-mono text-[#06B6D4] uppercase tracking-wider">
+              {BOTBLOCKER_META.category}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-white flex items-center gap-3">
+              <Bot className="w-7 h-7 text-[#06B6D4] shrink-0" />
+              <span>{BOTBLOCKER_META.name} Plans</span>
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {BOTBLOCKER_META.tagline} Switch between Monthly and Yearly (20% off) billing. Free
+              is strictly one trial per registered user email; paid plans verify via Airtm (
+              <span className="font-mono text-white">mdniloyparves76@gmail.com</span>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenBotBlockerDemo
+                ? onOpenBotBlockerDemo()
+                : onNavigate('botblocker-demo')
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-[#06B6D4] hover:bg-cyan-400 text-[#090D16] rounded-md cursor-pointer self-start lg:self-auto"
+          >
+            <span>Try Live Demo</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <BotBlockerPlansGrid
+          billingCycle={botBlockerCycle}
+          onBillingCycleChange={setBotBlockerCycle}
+          onSelectPlan={(planId, cycle) => {
+            if (onOpenBotBlocker) {
+              onOpenBotBlocker(planId, cycle);
             } else {
               onNavigate('register');
             }

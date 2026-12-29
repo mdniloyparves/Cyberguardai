@@ -51,6 +51,9 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/products/attacksurface-ai/demo': 'attacksurface-demo',
   '/attacksurface-ai/demo': 'attacksurface-demo',
   '/attacksurface/demo': 'attacksurface-demo',
+  '/products/botblocker-ai/demo': 'botblocker-demo',
+  '/botblocker-ai/demo': 'botblocker-demo',
+  '/botblocker/demo': 'botblocker-demo',
 };
 
 const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
@@ -107,6 +110,10 @@ const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
   '/attacksurface': 'attacksurface-ai',
   '/dashboard/attacksurface-ai': 'attacksurface-ai',
   '/dashboard/attacksurface': 'attacksurface-ai',
+  '/botblocker-ai': 'botblocker-ai',
+  '/botblocker': 'botblocker-ai',
+  '/dashboard/botblocker-ai': 'botblocker-ai',
+  '/dashboard/botblocker': 'botblocker-ai',
 };
 
 export type ParsedAppPath =
@@ -186,5 +193,6 @@ export function buildPublicPath(route: PublicRoute): string {
   if (route === 'promptguard-demo') return '/products/promptguard-ai/demo';
   if (route === 'webguard-demo') return '/products/webguard-ai/demo';
   if (route === 'attacksurface-demo') return '/products/attacksurface-ai/demo';
+  if (route === 'botblocker-demo') return '/products/botblocker-ai/demo';
   return `/${route}`;
 }

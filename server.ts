@@ -30,7 +30,10 @@ import {
   ALERT_WEBHOOK_LIMITS,
   type AlertWebhookEventId,
 } from './shared/alertWebhooks.ts';
-import { dispatchAlertWebhookTest } from './server/alertWebhooks.ts';
+import {
+  dispatchAlertWebhookTest,
+  dispatchBotBlockerWebhookAlert,
+} from './server/alertWebhooks.ts';
 import {
   analyzePhishGuardEmail,
   analyzePhishGuardMedia,
@@ -42,6 +45,12 @@ import {
 } from './shared/promptGuard.ts';
 import { inspectHttpRequestWithWaf } from './shared/webGuard.ts';
 import { isValidEasDomain, runAttackSurfaceScan } from './shared/attackSurface.ts';
+import {
+  BOTBLOCKER_ATTACK_PRESETS,
+  BOTBLOCKER_WEBHOOK_EVENT_IDS,
+  evaluateSimulatedAttack,
+  type BotBlockerWebhookAlertType,
+} from './shared/botBlocker.ts';
 import {
   buildContactSecurityConfig,
   buildContentAndDedupHashes,
@@ -3392,6 +3401,101 @@ app.post(
     }
     const result = runAttackSurfaceScan(parsed.data.rootDomain);
     res.json(result);
+  },
+);
+
+// ---------- BotBlocker AI Endpoint (Behavioral Attack Simulation) ----------
+const botBlockerSimSchema = z.object({
+  presetId: z.string().trim().min(1).max(64),
+  rules: z.object({
+    credentialStuffingShield: z.boolean(),
+    paymentCardingShield: z.boolean(),
+    antiScrapingLimiter: z.boolean(),
+    headlessFingerprintDetection: z.boolean(),
+  }),
+});
+
+app.post(
+  '/api/botblocker/simulate',
+  sensitiveLimiter,
+  requireAuth,
+  (req: AuthenticatedRequest, res: Response) => {
+    const parsed = botBlockerSimSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid simulation payload.' });
+      return;
+    }
+    const preset =
+      BOTBLOCKER_ATTACK_PRESETS.find((p) => p.id === parsed.data.presetId) ||
+      BOTBLOCKER_ATTACK_PRESETS[0];
+    const outcome = evaluateSimulatedAttack(preset, parsed.data.rules);
+    res.json({ preset, outcome });
+  },
+);
+
+const botBlockerWebhookEventEnum = z.enum(
+  BOTBLOCKER_WEBHOOK_EVENT_IDS as [BotBlockerWebhookAlertType, ...BotBlockerWebhookAlertType[]],
+);
+
+const botBlockerWebhookDispatchSchema = z.object({
+  provider: z.enum(['slack', 'discord']),
+  url: z.string().trim().min(12).max(ALERT_WEBHOOK_LIMITS.maxUrlLength),
+  channelLabel: z.string().trim().max(60).optional(),
+  mentionTag: z.enum(['none', 'here', 'channel']).default('none'),
+  eventType: botBlockerWebhookEventEnum,
+  severity: z.enum(['critical', 'high', 'medium']).default('high'),
+  title: z.string().trim().min(1).max(160),
+  summary: z.string().trim().min(1).max(800),
+  ip: z.string().trim().max(45).optional(),
+  endpoint: z.string().trim().max(120).optional(),
+  botType: z.string().trim().max(60).optional(),
+  threatScore: z.number().min(0).max(100).optional(),
+  requestsBlocked: z.number().int().min(0).max(10_000_000).optional(),
+  isTest: z.boolean().optional(),
+});
+
+app.post(
+  '/api/botblocker/webhooks/dispatch',
+  alertWebhookTestLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const parsed = botBlockerWebhookDispatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).type('application/json').json({
+          ok: false,
+          error: parsed.error.issues[0]?.message || 'Invalid webhook alert payload.',
+        });
+        return;
+      }
+
+      const d = parsed.data;
+      const result = await dispatchBotBlockerWebhookAlert({
+        provider: d.provider,
+        url: d.url,
+        alert: {
+          eventType: d.eventType,
+          severity: d.severity,
+          title: d.title,
+          summary: d.summary,
+          ip: d.ip,
+          endpoint: d.endpoint,
+          botType: d.botType,
+          threatScore: d.threatScore,
+          requestsBlocked: d.requestsBlocked,
+          channelLabel: d.channelLabel,
+          mentionTag: d.mentionTag,
+          isTest: d.isTest,
+        },
+      });
+
+      res.status(result.ok ? 200 : 400).type('application/json').json(result);
+    } catch (err) {
+      res.status(500).type('application/json').json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Unable to dispatch webhook alert.',
+      });
+    }
   },
 );
 

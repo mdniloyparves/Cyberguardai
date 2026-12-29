@@ -1,6 +1,6 @@
 // server.ts
 import "dotenv/config";
-import crypto12 from "crypto";
+import crypto13 from "crypto";
 import fs5 from "fs";
 import path6 from "path";
 import express from "express";
@@ -9,12 +9,12 @@ import multer from "multer";
 import { z as z2 } from "zod";
 
 // server/auth.ts
-import crypto3 from "crypto";
+import crypto4 from "crypto";
 import fs from "fs";
 import path from "path";
 
 // server/enterpriseSecurity.ts
-import crypto from "crypto";
+import crypto2 from "crypto";
 
 // shared/enterpriseSecurity.ts
 var ALL_ORG_ROLES = ["owner", "admin", "analyst", "viewer"];
@@ -99,18 +99,18 @@ function validateApiKeyScopes(scopes) {
 }
 
 // server/enterpriseSecurity.ts
-var fallbackMfaKey = crypto.randomBytes(32);
+var fallbackMfaKey = crypto2.randomBytes(32);
 function getMfaEncryptionKey() {
   const raw = (process.env.MFA_ENCRYPTION_KEY || "").trim();
   if (raw && raw.length >= 16 && !raw.startsWith("REPLACE_")) {
-    return crypto.createHash("sha256").update(raw).digest();
+    return crypto2.createHash("sha256").update(raw).digest();
   }
   return fallbackMfaKey;
 }
 function sealSecret(plaintext) {
   const key = getMfaEncryptionKey();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const iv = crypto2.randomBytes(12);
+  const cipher = crypto2.createCipheriv("aes-256-gcm", key, iv);
   const enc = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${iv.toString("hex")}.${tag.toString("hex")}.${enc.toString("hex")}`;
@@ -119,7 +119,7 @@ function unsealSecret(sealed) {
   const parts = sealed.split(".");
   if (parts.length !== 3) throw new Error("Invalid sealed secret format.");
   const [ivHex, tagHex, encHex] = parts;
-  const decipher = crypto.createDecipheriv(
+  const decipher = crypto2.createDecipheriv(
     "aes-256-gcm",
     getMfaEncryptionKey(),
     Buffer.from(ivHex, "hex")
@@ -172,7 +172,7 @@ function generateTotpCode(secretBase32, timestampMs = Date.now(), stepSeconds = 
   counterBuf.writeUInt32BE(Math.floor(counter / 4294967296), 0);
   counterBuf.writeUInt32BE(counter >>> 0, 4);
   const key = decodeBase32(secretBase32);
-  const hmac = crypto.createHmac("sha1", key).update(counterBuf).digest();
+  const hmac = crypto2.createHmac("sha1", key).update(counterBuf).digest();
   const offset = hmac[hmac.length - 1] & 15;
   const code = (hmac[offset] & 127) << 24 | (hmac[offset + 1] & 255) << 16 | (hmac[offset + 2] & 255) << 8 | hmac[offset + 3] & 255;
   return String(code % 1e6).padStart(6, "0");
@@ -180,18 +180,18 @@ function generateTotpCode(secretBase32, timestampMs = Date.now(), stepSeconds = 
 var mfaByUser = /* @__PURE__ */ new Map();
 function hashRecoveryCode(code) {
   const normalized = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return crypto.createHash("sha256").update(`mfa-rc:${normalized}`).digest("hex");
+  return crypto2.createHash("sha256").update(`mfa-rc:${normalized}`).digest("hex");
 }
 function generateRecoveryCodes(count = 8) {
   const out = [];
   for (let i = 0; i < count; i++) {
-    const raw = crypto.randomBytes(5).toString("hex").toUpperCase();
+    const raw = crypto2.randomBytes(5).toString("hex").toUpperCase();
     out.push(`${raw.slice(0, 5)}-${raw.slice(5, 10)}`);
   }
   return out;
 }
 function enrollUserMfa(uid, accountLabel) {
-  const secret = encodeBase32(crypto.randomBytes(20));
+  const secret = encodeBase32(crypto2.randomBytes(20));
   const recoveryCodes = generateRecoveryCodes(8);
   mfaByUser.set(uid, {
     enabled: false,
@@ -232,7 +232,7 @@ function verifyTotpCode(uid, code, options = {}) {
       const expected = generateTotpCode(secret, step * 30 * 1e3);
       const a = Buffer.from(expected, "utf8");
       const b = Buffer.from(trimmed, "utf8");
-      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      if (a.length === b.length && crypto2.timingSafeEqual(a, b)) {
         state.lastAcceptedStep = step;
         if (options.activateIfPending && !state.enabled) {
           state.enabled = true;
@@ -246,7 +246,7 @@ function verifyTotpCode(uid, code, options = {}) {
   const idx = state.recoveryCodeHashes.findIndex((stored) => {
     const a = Buffer.from(stored, "hex");
     const b = Buffer.from(candidateHash, "hex");
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    return a.length === b.length && crypto2.timingSafeEqual(a, b);
   });
   if (idx !== -1) {
     state.recoveryCodeHashes.splice(idx, 1);
@@ -310,7 +310,7 @@ function registerOrTouchSession(params) {
     sessionsByUser.set(params.uid, map);
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const id = params.sessionId && /^[a-zA-Z0-9_-]{8,64}$/.test(params.sessionId) ? params.sessionId : `sess_${crypto.randomBytes(12).toString("hex")}`;
+  const id = params.sessionId && /^[a-zA-Z0-9_-]{8,64}$/.test(params.sessionId) ? params.sessionId : `sess_${crypto2.randomBytes(12).toString("hex")}`;
   const existing = map.get(id);
   if (existing && !existing.revoked) {
     existing.lastSeenAt = now;
@@ -381,7 +381,7 @@ function revokeUserSession(params) {
 }
 var apiKeysById = /* @__PURE__ */ new Map();
 function hashApiKey(plaintext) {
-  return crypto.createHash("sha256").update(plaintext).digest("hex");
+  return crypto2.createHash("sha256").update(plaintext).digest("hex");
 }
 function createScopedApiKey(params) {
   const safeLabel = (params.label || "").trim().slice(0, 80);
@@ -394,10 +394,10 @@ function createScopedApiKey(params) {
   if (userKeys.length >= 10) {
     return { ok: false, error: "Maximum of 10 active API keys allowed per account." };
   }
-  const randomHex = crypto.randomBytes(16).toString("hex");
+  const randomHex = crypto2.randomBytes(16).toString("hex");
   const plaintextKey = `cg_live_${randomHex}`;
   const prefix = plaintextKey.slice(0, 16);
-  const keyId = `key_${crypto.randomBytes(8).toString("hex")}`;
+  const keyId = `key_${crypto2.randomBytes(8).toString("hex")}`;
   const now = /* @__PURE__ */ new Date();
   const expiresAt = typeof params.expiresInDays === "number" && params.expiresInDays > 0 && params.expiresInDays <= 365 ? new Date(now.getTime() + params.expiresInDays * 24 * 60 * 60 * 1e3).toISOString() : null;
   const stored = {
@@ -455,7 +455,7 @@ function createOrganization(params) {
   if (safeName.length < 2) {
     return { ok: false, error: "Organization name must be at least 2 characters." };
   }
-  const orgId = `org_${crypto.randomBytes(8).toString("hex")}`;
+  const orgId = `org_${crypto2.randomBytes(8).toString("hex")}`;
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const org = { orgId, name: safeName, ownerUid: params.ownerUid, createdAt: now };
   const member = {
@@ -588,7 +588,7 @@ function scrubSensitiveText(raw) {
 }
 function appendAuditLog(entry) {
   const rec = {
-    id: `aud_${crypto.randomBytes(8).toString("hex")}`,
+    id: `aud_${crypto2.randomBytes(8).toString("hex")}`,
     actorUid: entry.actorUid,
     actorEmail: scrubSensitiveText(entry.actorEmail),
     action: entry.action.slice(0, 80),
@@ -641,7 +641,7 @@ function sweepEnterpriseSecurityState(nowMs = Date.now()) {
 }
 
 // server/utils.ts
-import crypto2 from "node:crypto";
+import crypto3 from "node:crypto";
 function escapeHtml(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -649,7 +649,7 @@ function safeEqualStrings(a, b) {
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");
   if (bufA.length !== bufB.length) return false;
-  return crypto2.timingSafeEqual(bufA, bufB);
+  return crypto3.timingSafeEqual(bufA, bufB);
 }
 function isValidHttpUrl(value) {
   if (!value) return false;
@@ -678,7 +678,7 @@ var DEFAULT_ADMIN_EMAILS = [
   "growbizaiautomation@gmail.com",
   "niloyparves69@gmail.com"
 ];
-var ADMIN_SESSION_SECRET = (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto3.randomBytes(32).toString("hex");
+var ADMIN_SESSION_SECRET = (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto4.randomBytes(32).toString("hex");
 function getEnvAdminPassword() {
   return (process.env.ADMIN_PANEL_PASSWORD || "").trim();
 }
@@ -697,8 +697,8 @@ function getAdminPasscodeStatus() {
 function verifyAdminPasscode(password) {
   const envPass = getEnvAdminPassword();
   if (!isStrongAdminPassword(envPass)) return false;
-  const a = crypto3.createHash("sha256").update(password).digest("hex");
-  const b = crypto3.createHash("sha256").update(envPass).digest("hex");
+  const a = crypto4.createHash("sha256").update(password).digest("hex");
+  const b = crypto4.createHash("sha256").update(envPass).digest("hex");
   return safeEqualStrings(a, b);
 }
 function mintAdminPasscodeToken() {
@@ -712,7 +712,7 @@ function mintAdminPasscodeToken() {
     }),
     "utf8"
   ).toString("base64url");
-  const sig = crypto3.createHmac("sha256", ADMIN_SESSION_SECRET).update(payload).digest("base64url");
+  const sig = crypto4.createHmac("sha256", ADMIN_SESSION_SECRET).update(payload).digest("base64url");
   return `${PASSCODE_TOKEN_PREFIX}${payload}.${sig}`;
 }
 function verifyAdminPasscodeToken(token) {
@@ -721,7 +721,7 @@ function verifyAdminPasscodeToken(token) {
   const parts = body.split(".");
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
-  const expectedSig = crypto3.createHmac("sha256", ADMIN_SESSION_SECRET).update(payloadB64).digest("base64url");
+  const expectedSig = crypto4.createHmac("sha256", ADMIN_SESSION_SECRET).update(payloadB64).digest("base64url");
   if (!safeEqualStrings(sigB64, expectedSig)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
@@ -815,7 +815,7 @@ async function verifyFirebaseIdToken(token) {
   if (!certPem) {
     throw new Error("Token signing key not recognized.");
   }
-  const verifier = crypto3.createVerify("RSA-SHA256");
+  const verifier = crypto4.createVerify("RSA-SHA256");
   verifier.update(`${headerB64}.${payloadB64}`);
   verifier.end();
   const isValidSig = verifier.verify(certPem, base64UrlDecode(sigB64));
@@ -1053,7 +1053,7 @@ function validateWebhookEndpointUrl(rawUrl) {
 }
 
 // server/coditAuditWebhooks.ts
-import crypto4 from "node:crypto";
+import crypto5 from "node:crypto";
 import dns from "node:dns/promises";
 import fs2 from "node:fs";
 import net from "node:net";
@@ -1184,7 +1184,7 @@ async function verifyCoditAuditPaidTier(params) {
   }
 }
 async function dispatchCoditAuditTestWebhook(params) {
-  const deliveryId = `evt_test_${crypto4.randomBytes(8).toString("hex")}`;
+  const deliveryId = `evt_test_${crypto5.randomBytes(8).toString("hex")}`;
   const target = await assertSafeWebhookTarget(params.url);
   if (!target.ok) {
     return {
@@ -1212,8 +1212,8 @@ async function dispatchCoditAuditTestWebhook(params) {
       repository: "example-org/sample-service"
     }
   });
-  const hmacKey = params.signingSecret && params.signingSecret.trim().length >= 8 ? params.signingSecret.trim() : crypto4.randomBytes(32).toString("hex");
-  const signature = crypto4.createHmac("sha256", hmacKey).update(payload).digest("hex");
+  const hmacKey = params.signingSecret && params.signingSecret.trim().length >= 8 ? params.signingSecret.trim() : crypto5.randomBytes(32).toString("hex");
+  const signature = crypto5.createHmac("sha256", hmacKey).update(payload).digest("hex");
   const startedAt = Date.now();
   try {
     const res = await fetch(target.url, {
@@ -1437,7 +1437,7 @@ function buildDiscordAlertPayload(input) {
 }
 
 // server/alertWebhooks.ts
-import crypto5 from "node:crypto";
+import crypto6 from "node:crypto";
 import dns2 from "node:dns/promises";
 import net2 from "node:net";
 function isPrivateOrReservedIp2(ip) {
@@ -1495,7 +1495,7 @@ async function assertSafeAlertWebhookTarget(rawUrl, provider) {
   return { ok: true, url: staticCheck.normalized, hostname };
 }
 async function dispatchAlertWebhookTest(params) {
-  const deliveryId = `alert_test_${crypto5.randomBytes(6).toString("hex")}`;
+  const deliveryId = `alert_test_${crypto6.randomBytes(6).toString("hex")}`;
   const target = await assertSafeAlertWebhookTarget(params.url, params.provider);
   if (!target.ok) {
     return {
@@ -3007,8 +3007,98 @@ function runAttackSurfaceScan(rawDomain) {
   };
 }
 
+// shared/botBlocker.ts
+var BOTBLOCKER_ATTACK_PRESETS = [
+  {
+    id: "cred_5k",
+    label: "Simulate Bot Attack (5,000 Credential Stuffing)",
+    botType: "Credential Stuffing",
+    requestCount: 5e3,
+    endpoint: "/api/v1/auth/login",
+    ip: "194.26.135.82",
+    countryCode: "NL",
+    countryFlag: "\u{1F1F3}\u{1F1F1}",
+    countryName: "Netherlands",
+    threatScore: 97,
+    requiredRule: "credentialStuffingShield"
+  },
+  {
+    id: "carding_1200",
+    label: "Checkout Carding Burst (1,200 req)",
+    botType: "Carding Bot",
+    requestCount: 1200,
+    endpoint: "/checkout/charge",
+    ip: "45.155.205.33",
+    countryCode: "RU",
+    countryFlag: "\u{1F1F7}\u{1F1FA}",
+    countryName: "Russia",
+    threatScore: 95,
+    requiredRule: "paymentCardingShield"
+  },
+  {
+    id: "scraper_3500",
+    label: "Price Scraper Swarm (3,500 req)",
+    botType: "Scraper Bot",
+    requestCount: 3500,
+    endpoint: "/api/catalog/products",
+    ip: "103.85.24.119",
+    countryCode: "SG",
+    countryFlag: "\u{1F1F8}\u{1F1EC}",
+    countryName: "Singapore",
+    threatScore: 81,
+    requiredRule: "antiScrapingLimiter"
+  },
+  {
+    id: "ddos_10k",
+    label: "Layer-7 DDoS Spike (10,000 req)",
+    botType: "DDoS Flood",
+    requestCount: 1e4,
+    endpoint: "/api/v1/search",
+    ip: "179.43.133.241",
+    countryCode: "BR",
+    countryFlag: "\u{1F1E7}\u{1F1F7}",
+    countryName: "Brazil",
+    threatScore: 99,
+    requiredRule: "headlessFingerprintDetection"
+  }
+];
+function evaluateSimulatedAttack(preset, rules) {
+  const ruleActive = rules[preset.requiredRule];
+  const activeRuleCount = Object.values(rules).filter(Boolean).length;
+  if (ruleActive) {
+    const blockedPct = preset.botType === "Scraper Bot" ? 0.62 : 0.91;
+    const challengedPct = preset.botType === "Scraper Bot" ? 0.24 : 0.06;
+    const rateLimitedPct = preset.botType === "Scraper Bot" ? 0.13 : 0.025;
+    const blockedCount2 = Math.round(preset.requestCount * blockedPct);
+    const challengedCount2 = Math.round(preset.requestCount * challengedPct);
+    const rateLimitedCount2 = Math.round(preset.requestCount * rateLimitedPct);
+    const passedCount2 = Math.max(0, preset.requestCount - blockedCount2 - challengedCount2 - rateLimitedCount2);
+    return {
+      blockedCount: blockedCount2,
+      challengedCount: challengedCount2,
+      rateLimitedCount: rateLimitedCount2,
+      passedCount: passedCount2,
+      primaryAction: preset.botType === "Scraper Bot" ? "Rate-Limited" : "Blocked",
+      effectiveScore: preset.threatScore
+    };
+  }
+  const partialRatio = Math.max(0.08, activeRuleCount * 0.14);
+  const challengedCount = Math.round(preset.requestCount * partialRatio);
+  const rateLimitedCount = Math.round(preset.requestCount * 0.08);
+  const blockedCount = 0;
+  const passedCount = Math.max(0, preset.requestCount - challengedCount - rateLimitedCount);
+  return {
+    blockedCount,
+    challengedCount,
+    rateLimitedCount,
+    passedCount,
+    primaryAction: "Challenged",
+    effectiveScore: Math.max(35, preset.threatScore - 18)
+  };
+}
+
 // server/contactSecurity.ts
-import crypto6 from "crypto";
+import crypto7 from "crypto";
 import dns3 from "node:dns";
 import https from "node:https";
 import net3 from "net";
@@ -3110,7 +3200,7 @@ var SUBSCRIPTION_PLANS = {
 };
 
 // server/contactSecurity.ts
-var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto6.randomBytes(32).toString("hex");
+var CONTACT_SECURITY_SECRET = (process.env.CONTACT_SECURITY_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto7.randomBytes(32).toString("hex");
 var CHALLENGE_TTL_MS = 2 * 60 * 60 * 1e3;
 var MIN_HUMAN_SUBMIT_MS = 2500;
 var RECEIPT_TTL_MS = 10 * 60 * 1e3;
@@ -3145,10 +3235,10 @@ function pruneReceipts(now) {
   }
 }
 function signPayload(payloadB64) {
-  return crypto6.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
+  return crypto7.createHmac("sha256", CONTACT_SECURITY_SECRET).update(payloadB64).digest("base64url");
 }
 function sha256Hex(input) {
-  return crypto6.createHash("sha256").update(input, "utf8").digest("hex");
+  return crypto7.createHash("sha256").update(input, "utf8").digest("hex");
 }
 function getContactEnvConfig() {
   const turnstileSiteKey = (process.env.VITE_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || "").trim();
@@ -3385,7 +3475,7 @@ function issueContactChallengeToken() {
     JSON.stringify({
       typ: "contact_challenge",
       iat: Date.now(),
-      nonce: crypto6.randomBytes(16).toString("hex")
+      nonce: crypto7.randomBytes(16).toString("hex")
     }),
     "utf8"
   ).toString("base64url");
@@ -3619,8 +3709,8 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
     if (!jwk || !jwk.n || !jwk.e) {
       return { ok: false, error: "App Check signing key not recognized." };
     }
-    const pubKey = crypto6.createPublicKey({ key: jwk, format: "jwk" });
-    const verifier = crypto6.createVerify("RSA-SHA256");
+    const pubKey = crypto7.createPublicKey({ key: jwk, format: "jwk" });
+    const verifier = crypto7.createVerify("RSA-SHA256");
     verifier.update(`${headerB64}.${payloadB64}`);
     verifier.end();
     if (!verifier.verify(pubKey, Buffer.from(sigB64, "base64url"))) {
@@ -3644,12 +3734,12 @@ async function verifyFirebaseAppCheckToken(token, expectedProjectNumber) {
   }
 }
 function generateInquiryId() {
-  return `inq_${crypto6.randomBytes(12).toString("hex")}`;
+  return `inq_${crypto7.randomBytes(12).toString("hex")}`;
 }
 function issueSubmissionReceipt(params) {
   const now = Date.now();
   pruneReceipts(now);
-  const receiptId = crypto6.randomBytes(18).toString("base64url");
+  const receiptId = crypto7.randomBytes(18).toString("base64url");
   const receipt = {
     ...params,
     expiresAt: now + RECEIPT_TTL_MS,
@@ -4816,7 +4906,7 @@ import fs3 from "fs";
 import path4 from "path";
 
 // server/billing.ts
-import crypto7 from "crypto";
+import crypto8 from "crypto";
 
 // shared/scanQuotaPolicy.ts
 var PERIOD_KEY_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
@@ -5010,7 +5100,7 @@ var processedEventIds = /* @__PURE__ */ new Map();
 var processedTransactionIds = /* @__PURE__ */ new Map();
 var notifiedAirtmTxHashes = /* @__PURE__ */ new Map();
 var billingEventLog = [];
-var ephemeralSigningKey = crypto7.randomBytes(32);
+var ephemeralSigningKey = crypto8.randomBytes(32);
 function getWebhookSecret() {
   const raw = (process.env.PAYMENT_PROVIDER_WEBHOOK_SECRET || "").trim();
   if (!raw || raw.length < MIN_SECRET_LENGTH || raw.startsWith("REPLACE_")) {
@@ -5024,7 +5114,7 @@ function isBillingWebhookConfigured() {
 function getReceiptSigningKey() {
   const secret = getWebhookSecret();
   if (secret) {
-    return crypto7.createHash("sha256").update(`receipt:${secret}`).digest();
+    return crypto8.createHash("sha256").update(`receipt:${secret}`).digest();
   }
   return ephemeralSigningKey;
 }
@@ -5074,10 +5164,10 @@ function verifyWebhookSignature(rawBody, signatureHeader, nowMs = Date.now()) {
     return { ok: false, status: 401, error: "Webhook signature timestamp outside replay window." };
   }
   const expectedPayload = Buffer.concat([Buffer.from(`${timestampSec}.`, "utf8"), rawBody]);
-  const expectedHex = crypto7.createHmac("sha256", secret).update(expectedPayload).digest("hex");
+  const expectedHex = crypto8.createHmac("sha256", secret).update(expectedPayload).digest("hex");
   const expectedBuf = Buffer.from(expectedHex, "hex");
   const providedBuf = Buffer.from(sigHex.toLowerCase(), "hex");
-  if (expectedBuf.length !== providedBuf.length || !crypto7.timingSafeEqual(expectedBuf, providedBuf)) {
+  if (expectedBuf.length !== providedBuf.length || !crypto8.timingSafeEqual(expectedBuf, providedBuf)) {
     return { ok: false, status: 401, error: "Invalid webhook signature." };
   }
   return { ok: true, status: 200, timestamp: timestampSec };
@@ -5155,7 +5245,7 @@ function parseBillingWebhookPayload(raw) {
   };
 }
 function issueSignedBillingReceipt(params) {
-  const receiptId = `rcpt_${crypto7.randomBytes(12).toString("hex")}`;
+  const receiptId = `rcpt_${crypto8.randomBytes(12).toString("hex")}`;
   const issuedAt = (/* @__PURE__ */ new Date()).toISOString();
   const canonical = JSON.stringify({
     receiptId,
@@ -5170,7 +5260,7 @@ function issueSignedBillingReceipt(params) {
     cancelAtPeriodEnd: params.cancelAtPeriodEnd,
     issuedAt
   });
-  const signature = crypto7.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
+  const signature = crypto8.createHmac("sha256", getReceiptSigningKey()).update(canonical).digest("hex");
   return {
     receiptId,
     ...params,
@@ -5183,7 +5273,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   pruneProcessedMap(processedEventIds, nowMs);
   if (processedEventIds.has(payload.id)) {
     const rec = {
-      id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto8.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -5205,7 +5295,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const existingEventId = processedTransactionIds.get(payload.transactionId.toLowerCase());
     if (existingEventId) {
       recordBillingEvent({
-        id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto8.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -5227,7 +5317,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     const targetPlan = payload.planId;
     if (!targetPlan || targetPlan !== "pro" && targetPlan !== "business") {
       recordBillingEvent({
-        id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto8.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -5247,7 +5337,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     if (payload.amountUsd === void 0 || !isExpectedPlanAmountUsd(targetPlan, payload.amountUsd)) {
       const expected = SUBSCRIPTION_PLANS[targetPlan].monthlyPriceUsd;
       recordBillingEvent({
-        id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
+        id: `evt_${crypto8.randomBytes(8).toString("hex")}`,
         eventId: payload.id,
         eventType: payload.type,
         uid: payload.uid,
@@ -5275,7 +5365,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
   });
   if (!transition.ok) {
     recordBillingEvent({
-      id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
+      id: `evt_${crypto8.randomBytes(8).toString("hex")}`,
       eventId: payload.id,
       eventType: payload.type,
       uid: payload.uid,
@@ -5297,7 +5387,7 @@ function processBillingWebhookEvent(payload, currentSub, now = /* @__PURE__ */ n
     processedTransactionIds.set(payload.transactionId.toLowerCase(), payload.id);
   }
   const record = {
-    id: `evt_${crypto7.randomBytes(8).toString("hex")}`,
+    id: `evt_${crypto8.randomBytes(8).toString("hex")}`,
     eventId: payload.id,
     eventType: payload.type,
     uid: payload.uid,
@@ -5526,7 +5616,7 @@ function sweepBillingState(nowMs = Date.now()) {
 }
 
 // server/threatIntel.ts
-import crypto8 from "crypto";
+import crypto9 from "crypto";
 var FETCH_TIMEOUT_MS = 6e3;
 var MAX_CACHE_ENTRIES = 500;
 var HIT_TTL_MS = 15 * 60 * 1e3;
@@ -5975,7 +6065,7 @@ async function lookupThreatIndicator(rawIndicator) {
       ]
     };
   }
-  const cacheKey = crypto8.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
+  const cacheKey = crypto9.createHash("sha256").update(`${classified.indicatorType}:${classified.normalized}`).digest("hex");
   const nowMs = Date.now();
   pruneCache(nowMs);
   const cached = lookupCache.get(cacheKey);
@@ -6263,7 +6353,7 @@ function getAdminIntegrationStatuses() {
 }
 
 // server/fileSecurity.ts
-import crypto9 from "crypto";
+import crypto10 from "crypto";
 var AI_SOFTWARE_PATTERNS = [
   { label: "C2PA / Content Credentials", pattern: /c2pa|jumb|contentcredentials/i },
   { label: "Adobe Firefly / Photoshop", pattern: /adobe\s*(firefly|photoshop)|photoshop\s*generative/i },
@@ -6290,9 +6380,9 @@ function sanitizeUploadedFileName(rawName) {
 }
 function computeFileHashes(buffer) {
   return {
-    sha256: crypto9.createHash("sha256").update(buffer).digest("hex"),
-    sha1: crypto9.createHash("sha1").update(buffer).digest("hex"),
-    md5: crypto9.createHash("md5").update(buffer).digest("hex")
+    sha256: crypto10.createHash("sha256").update(buffer).digest("hex"),
+    sha1: crypto10.createHash("sha1").update(buffer).digest("hex"),
+    md5: crypto10.createHash("md5").update(buffer).digest("hex")
   };
 }
 function computeShannonEntropy(buffer) {
@@ -6858,7 +6948,7 @@ function sweepScanQuotaState(now = Date.now()) {
 }
 
 // server/observability.ts
-import crypto10 from "node:crypto";
+import crypto11 from "node:crypto";
 import net4 from "node:net";
 var LOG_LEVEL_RANK = {
   debug: 10,
@@ -7014,7 +7104,7 @@ function captureServerError(params) {
     return existing;
   }
   const record = {
-    id: `err_${crypto10.randomBytes(6).toString("hex")}`,
+    id: `err_${crypto11.randomBytes(6).toString("hex")}`,
     requestId: params.requestId,
     method: params.method.toUpperCase(),
     route: safeRoute,
@@ -7071,7 +7161,7 @@ var VALID_REQ_ID = /^[a-zA-Z0-9._-]{4,64}$/;
 function createRequestContextAndLogger() {
   return (req, res, next) => {
     const incomingId = typeof req.headers["x-request-id"] === "string" ? req.headers["x-request-id"].trim() : typeof req.headers["cf-ray"] === "string" ? req.headers["cf-ray"].trim() : "";
-    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto10.randomBytes(8).toString("hex");
+    const requestId = VALID_REQ_ID.test(incomingId) ? incomingId : crypto11.randomBytes(8).toString("hex");
     req.requestId = requestId;
     res.setHeader("X-Request-Id", requestId);
     if (!req.originalUrl.startsWith("/api")) {
@@ -7773,13 +7863,13 @@ function computeAgentRiskScore(params) {
 }
 
 // server/agentShield.ts
-import crypto11 from "node:crypto";
+import crypto12 from "node:crypto";
 import fs4 from "node:fs";
 import path5 from "node:path";
 var MAX_SCAN_BURST_PER_MIN = 15;
 var MAX_NOTIFY_DEDUP = 5e3;
 var RECEIPT_TTL_MS2 = 10 * 60 * 1e3;
-var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto11.randomBytes(32).toString("hex");
+var BILLING_RECEIPT_SECRET = (process.env.AGENT_SHIELD_RECEIPT_SECRET || "").trim() || (process.env.ADMIN_SESSION_SECRET || "").trim() || crypto12.randomBytes(32).toString("hex");
 var scanRateBuckets = /* @__PURE__ */ new Map();
 var notifiedAgentPaymentHashes = /* @__PURE__ */ new Map();
 var consumedBillingReceiptNonces = /* @__PURE__ */ new Map();
@@ -8192,7 +8282,7 @@ ${responseInput}`) : { findings: [], score: 0 };
     if (dataLeakageDetected) summaryParts.push("Sensitive data/credential patterns detected and redacted.");
   }
   return {
-    scanId: `as_${crypto11.randomBytes(8).toString("hex")}`,
+    scanId: `as_${crypto12.randomBytes(8).toString("hex")}`,
     agentId: params.agentId ?? null,
     agentName: (params.agentName || "Unregistered / Ad-Hoc Test").slice(0, AGENT_SHIELD_LIMITS.NAME_MAX),
     category: params.category,
@@ -8444,12 +8534,12 @@ function issueAgentShieldBillingReceipt(params) {
       planId: params.planId,
       txHash: params.txHash,
       notes: params.notes.slice(0, 400),
-      nonce: crypto11.randomBytes(16).toString("hex"),
+      nonce: crypto12.randomBytes(16).toString("hex"),
       exp: nowMs + RECEIPT_TTL_MS2
     }),
     "utf8"
   ).toString("base64url");
-  const sig = crypto11.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
+  const sig = crypto12.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 function verifyAndConsumeAgentShieldBillingReceipt(params) {
@@ -8459,7 +8549,7 @@ function verifyAndConsumeAgentShieldBillingReceipt(params) {
     return { ok: false, status: 400, error: "Invalid billing notification receipt." };
   }
   const [payloadB64, sigB64] = parts;
-  const expectedSig = crypto11.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
+  const expectedSig = crypto12.createHmac("sha256", BILLING_RECEIPT_SECRET).update(payloadB64).digest("base64url");
   if (!safeEqualStrings(sigB64, expectedSig)) {
     return { ok: false, status: 403, error: "Billing receipt signature verification failed." };
   }
@@ -9422,7 +9512,7 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto12.createHash("sha256").update(file.buffer).digest("hex");
+    const sha256 = crypto13.createHash("sha256").update(file.buffer).digest("hex");
     const safeFileName = path6.basename(file.originalname || "uploaded-image").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const detector = getImageDetectorAdapter();
     const detectorResult = await detector.analyzeImage({
@@ -9531,7 +9621,7 @@ app.post(
       });
       return;
     }
-    const sha256 = crypto12.createHash("sha256").update(file.buffer).digest("hex");
+    const sha256 = crypto13.createHash("sha256").update(file.buffer).digest("hex");
     const safeFileName = path6.basename(file.originalname || "uploaded-video").slice(0, FIELD_LIMITS.FILE_NAME_MAX);
     const videoForensics = extractVideoForensicSummary(file.buffer);
     const detector = getVideoDetectorAdapter();
@@ -10079,7 +10169,7 @@ app.post(
       const payment = getPaymentProviderAdapter();
       const plan = SUBSCRIPTION_PLANS[parsed.data.planId];
       const normalizedTxId = parsed.data.transactionId.trim();
-      const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+      const txHash = crypto13.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
       res.status(200).type("application/json").json({
         valid: true,
         planId: plan.id,
@@ -10141,7 +10231,7 @@ app.post(
       }
       const payment = getPaymentProviderAdapter();
       const normalizedTxId = parsed.data.transactionId.trim();
-      const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+      const txHash = crypto13.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
       const notifyResult = await dispatchAirtmPaymentNotificationEmail({
         txHash,
         userUid: req.user.uid,
@@ -10982,7 +11072,7 @@ app.post(
     const payment = getPaymentProviderAdapter();
     const plan = AGENT_SHIELD_PLANS[parsed.data.planId];
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto13.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const safeNotes = (parsed.data.notes || "").slice(0, 400);
     const notificationReceipt = issueAgentShieldBillingReceipt({
       uid: req.user.uid,
@@ -11036,7 +11126,7 @@ app.post(
       return;
     }
     const normalizedTxId = parsed.data.transactionId.trim();
-    const txHash = crypto12.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
+    const txHash = crypto13.createHash("sha256").update(normalizedTxId.toLowerCase()).digest("hex");
     const receiptCheck = verifyAndConsumeAgentShieldBillingReceipt({
       receipt: parsed.data.notificationReceipt,
       uid: req.user.uid,
@@ -11479,6 +11569,30 @@ app.post(
     }
     const result = runAttackSurfaceScan(parsed.data.rootDomain);
     res.json(result);
+  }
+);
+var botBlockerSimSchema = z2.object({
+  presetId: z2.string().trim().min(1).max(64),
+  rules: z2.object({
+    credentialStuffingShield: z2.boolean(),
+    paymentCardingShield: z2.boolean(),
+    antiScrapingLimiter: z2.boolean(),
+    headlessFingerprintDetection: z2.boolean()
+  })
+});
+app.post(
+  "/api/botblocker/simulate",
+  sensitiveLimiter,
+  requireAuth,
+  (req, res) => {
+    const parsed = botBlockerSimSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid simulation payload." });
+      return;
+    }
+    const preset = BOTBLOCKER_ATTACK_PRESETS.find((p) => p.id === parsed.data.presetId) || BOTBLOCKER_ATTACK_PRESETS[0];
+    const outcome = evaluateSimulatedAttack(preset, parsed.data.rules);
+    res.json({ preset, outcome });
   }
 );
 app.all("/api/*", (req, res) => {

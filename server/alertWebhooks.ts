@@ -9,6 +9,11 @@ import {
   type AlertWebhookProvider,
   type AlertWebhookSeverity,
 } from '../shared/alertWebhooks.ts';
+import {
+  buildBotBlockerDiscordPayload,
+  buildBotBlockerSlackPayload,
+  type BotBlockerAlertMessageInput,
+} from '../shared/botBlocker.ts';
 
 function isPrivateOrReservedIp(ip: string): boolean {
   const version = net.isIP(ip);
@@ -169,3 +174,96 @@ export async function dispatchAlertWebhookTest(params: {
     };
   }
 }
+
+export async function dispatchBotBlockerWebhookAlert(params: {
+  provider: AlertWebhookProvider;
+  url: string;
+  alert: BotBlockerAlertMessageInput;
+}): Promise<{
+  ok: boolean;
+  deliveryId: string;
+  provider: AlertWebhookProvider;
+  statusCode: number | null;
+  latencyMs: number;
+  message: string;
+  timestampIso: string;
+}> {
+  const timestampIso = params.alert.timestampIso || new Date().toISOString();
+  const deliveryId = `bb_wh_${crypto.randomBytes(6).toString('hex')}`;
+  const target = await assertSafeAlertWebhookTarget(params.url, params.provider);
+  if (!target.ok) {
+    return {
+      ok: false,
+      deliveryId,
+      provider: params.provider,
+      statusCode: null,
+      latencyMs: 0,
+      message: target.error,
+      timestampIso,
+    };
+  }
+
+  const enriched: BotBlockerAlertMessageInput = { ...params.alert, timestampIso };
+  const body = JSON.stringify(
+    params.provider === 'slack'
+      ? buildBotBlockerSlackPayload(enriched)
+      : buildBotBlockerDiscordPayload(enriched),
+  );
+
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(target.url, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'CyberGuardAI-BotBlocker-Alerts/1.0',
+      },
+      body,
+      signal: AbortSignal.timeout(6000),
+    });
+    const latencyMs = Date.now() - startedAt;
+
+    if (res.status >= 300 && res.status < 400) {
+      return {
+        ok: false,
+        deliveryId,
+        provider: params.provider,
+        statusCode: res.status,
+        latencyMs,
+        message: `Endpoint returned a redirect (HTTP ${res.status}). Redirects are disabled for security.`,
+        timestampIso,
+      };
+    }
+
+    const ok = res.status >= 200 && res.status < 300;
+    const providerLabel = params.provider === 'slack' ? 'Slack' : 'Discord';
+    return {
+      ok,
+      deliveryId,
+      provider: params.provider,
+      statusCode: res.status,
+      latencyMs,
+      message: ok
+        ? `${params.alert.isTest ? 'Test alert' : 'Security alert'} delivered to ${providerLabel} (HTTP ${res.status} in ${latencyMs}ms).`
+        : `${providerLabel} rejected the alert (HTTP ${res.status} ${res.statusText || ''}). Verify the webhook URL.`,
+      timestampIso,
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    const message =
+      err instanceof Error && err.name === 'TimeoutError'
+        ? 'Webhook delivery timed out after 6 seconds.'
+        : 'Unable to reach the webhook endpoint from the server.';
+    return {
+      ok: false,
+      deliveryId,
+      provider: params.provider,
+      statusCode: null,
+      latencyMs,
+      message,
+      timestampIso,
+    };
+  }
+}
+
