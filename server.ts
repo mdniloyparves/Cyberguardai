@@ -52,6 +52,13 @@ import {
   type BotBlockerWebhookAlertType,
 } from './shared/botBlocker.ts';
 import {
+  extractDomainFromDarkWebTarget,
+  isBlockedInternalHostname,
+  normalizeDarkWebTarget,
+  runDarkWebScan,
+} from './shared/darkWeb.ts';
+import { lookupDarkWebDomainIntel } from './server/darkWebWhois.ts';
+import {
   buildContactSecurityConfig,
   buildContentAndDedupHashes,
   checkAndRecordEmailRateLimit,
@@ -3494,6 +3501,65 @@ app.post(
       res.status(500).type('application/json').json({
         ok: false,
         error: err instanceof Error ? err.message : 'Unable to dispatch webhook alert.',
+      });
+    }
+  },
+);
+
+// ---------- DarkWeb Watchdog: Breach & Exposure Scan Endpoint ----------
+const darkWebScanSchema = z.object({
+  target: z.string().trim().min(3).max(200),
+});
+
+app.post(
+  '/api/darkweb/scan',
+  sensitiveLimiter,
+  requireAuth,
+  (req: AuthenticatedRequest, res: Response) => {
+    const parsed = darkWebScanSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).type('application/json').json({
+        error: 'Enter a valid corporate domain (e.g., company.com) or email address.',
+      });
+      return;
+    }
+    const normalized = normalizeDarkWebTarget(parsed.data.target);
+    if (!normalized.ok) {
+      res.status(400).type('application/json').json({
+        error: normalized.error,
+      });
+      return;
+    }
+    const result = runDarkWebScan(normalized.target);
+    res.status(200).type('application/json').json(result);
+  },
+);
+
+app.post(
+  '/api/darkweb/whois',
+  sensitiveLimiter,
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = darkWebScanSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).type('application/json').json({
+        error: 'Enter a valid public domain (e.g., company.com) or email address.',
+      });
+      return;
+    }
+    const domain = extractDomainFromDarkWebTarget(parsed.data.target);
+    if (!domain || isBlockedInternalHostname(domain)) {
+      res.status(400).type('application/json').json({
+        error: 'Only valid public domain names are supported for WHOIS lookup.',
+      });
+      return;
+    }
+    try {
+      const intel = await lookupDarkWebDomainIntel(domain);
+      res.status(200).type('application/json').json({ ok: true, intel });
+    } catch {
+      res.status(502).type('application/json').json({
+        error: 'Unable to retrieve domain intelligence right now. Please try again.',
       });
     }
   },

@@ -5,6 +5,7 @@ import {
   Cloud,
   Code2,
   Cpu,
+  Eye,
   FileText,
   FileWarning,
   Film,
@@ -45,6 +46,7 @@ export type DashboardRoute =
   | 'webguard-ai'
   | 'attacksurface-ai'
   | 'botblocker-ai'
+  | 'darkweb-watchdog'
   | 'assistant'
   | 'scan-history'
   | 'threat-center'
@@ -76,6 +78,7 @@ const ROUTE_TITLES: Record<DashboardRoute, string> = {
   'webguard-ai': 'WebGuard AI',
   'attacksurface-ai': 'AttackSurface AI',
   'botblocker-ai': 'BotBlocker AI',
+  'darkweb-watchdog': 'DarkWeb Watchdog',
   assistant: 'AI Security Assistant',
   'scan-history': 'Scan History',
   'threat-center': 'Threat Intelligence Center',
@@ -145,6 +148,7 @@ export function DashboardLayout({
         { id: 'webguard-ai', label: 'WebGuard AI', icon: Shield },
         { id: 'attacksurface-ai', label: 'AttackSurface AI', icon: Radar },
         { id: 'botblocker-ai', label: 'BotBlocker AI', icon: Bot },
+        { id: 'darkweb-watchdog', label: 'DarkWeb Watchdog', icon: Eye },
       ],
     },
     {

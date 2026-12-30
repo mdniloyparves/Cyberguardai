@@ -14,9 +14,11 @@ import type { PromptGuardBillingCycle, PromptGuardPlanId } from '../shared/promp
 import type { WebGuardBillingCycle, WebGuardPlanId } from '../shared/webGuard';
 import type { AttackSurfaceBillingCycle, AttackSurfacePlanId } from '../shared/attackSurface';
 import type { BotBlockerBillingCycle, BotBlockerPlanId } from '../shared/botBlocker';
+import type { DarkWebBillingCycle, DarkWebPlanId } from '../shared/darkWeb';
 import type { PlanId } from '../shared/types';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AdminPanelPage } from './pages/AdminPanelPage';
+import { AgentShieldDemoPage } from './pages/AgentShieldDemoPage';
 import { AgentShieldPage } from './pages/AgentShieldPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { AuthPage } from './pages/AuthPages';
@@ -59,6 +61,8 @@ import { AttackSurfaceDemoPage } from './pages/AttackSurfaceDemoPage';
 import { AttackSurfacePage } from './pages/AttackSurfacePage';
 import { BotBlockerDemoPage } from './pages/BotBlockerDemoPage';
 import { BotBlockerPage } from './pages/BotBlockerPage';
+import { DarkWebDemoPage } from './pages/DarkWebDemoPage';
+import { DarkWebPage } from './pages/DarkWebPage';
 
 import {
   buildDashboardPath,
@@ -119,6 +123,8 @@ function AppRouter() {
   const [pendingAttackSurfaceCycle, setPendingAttackSurfaceCycle] = useState<AttackSurfaceBillingCycle | null>(null);
   const [pendingBotBlockerPlan, setPendingBotBlockerPlan] = useState<BotBlockerPlanId | null>(null);
   const [pendingBotBlockerCycle, setPendingBotBlockerCycle] = useState<BotBlockerBillingCycle | null>(null);
+  const [pendingDarkWebPlan, setPendingDarkWebPlan] = useState<DarkWebPlanId | null>(null);
+  const [pendingDarkWebCycle, setPendingDarkWebCycle] = useState<DarkWebBillingCycle | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
 
   const openCheckout = (plan: PlanId = 'pro') => {
@@ -254,12 +260,12 @@ function AppRouter() {
     pushUrl(buildPublicPath(target));
   };
 
-  const openAgentShield = () => {
+  const openAgentShield = (tab: AgentShieldTab = 'overview') => {
     if (user) {
-      navigateDashboard('agentshield', 'overview');
+      navigateDashboard('agentshield', tab);
       return;
     }
-    setPendingDashboardTarget({ route: 'agentshield', tab: 'overview' });
+    setPendingDashboardTarget({ route: 'agentshield', tab });
     setPublicRoute('login');
     setSurface('public');
     pushUrl(buildPublicPath('login'));
@@ -447,6 +453,36 @@ function AppRouter() {
     setPublicRoute('botblocker-demo');
     setSurface('public');
     pushUrl(buildPublicPath('botblocker-demo'));
+  };
+
+  const openDarkWeb = (
+    planId?: DarkWebPlanId,
+    cycle?: DarkWebBillingCycle,
+  ) => {
+    if (planId) setPendingDarkWebPlan(planId);
+    if (cycle) setPendingDarkWebCycle(cycle);
+    if (user) {
+      navigateDashboard('darkweb-watchdog');
+      return;
+    }
+    setPendingDashboardTarget({ route: 'darkweb-watchdog', tab: 'overview' });
+    setPublicRoute('login');
+    setSurface('public');
+    pushUrl(buildPublicPath('login'));
+  };
+
+  const openDarkWebDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('darkweb-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('darkweb-demo'));
+  };
+
+  const openAgentShieldDemo = () => {
+    setPendingDashboardTarget(null);
+    setPublicRoute('agentshield-demo');
+    setSurface('public');
+    pushUrl(buildPublicPath('agentshield-demo'));
   };
 
   if (!authReady) {
@@ -676,6 +712,28 @@ function AppRouter() {
               }}
             />
           )}
+          {dashboardRoute === 'darkweb-watchdog' && (
+            <DarkWebPage
+              initialPlan={pendingDarkWebPlan}
+              initialCycle={pendingDarkWebCycle}
+              onConsumeInitialPlan={() => {
+                setPendingDarkWebPlan(null);
+                setPendingDarkWebCycle(null);
+              }}
+              onOpenDemo={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('darkweb-demo');
+                setSurface('public');
+                pushUrl(buildPublicPath('darkweb-demo'));
+              }}
+              onContactSales={() => {
+                setPendingDashboardTarget(null);
+                setPublicRoute('contact');
+                setSurface('public');
+                pushUrl(buildPublicPath('contact'));
+              }}
+            />
+          )}
           {dashboardRoute === 'assistant' && (
             <AssistantPage
               initialContext={pendingAssistantContext}
@@ -709,6 +767,7 @@ function AppRouter() {
       onOpenWebGuard={() => openWebGuard()}
       onOpenAttackSurface={() => openAttackSurface()}
       onOpenBotBlocker={() => openBotBlocker()}
+      onOpenDarkWeb={() => openDarkWeb()}
     >
       <PageTransition transitionKey={`pub-${publicRoute}`}>
         {publicRoute === 'home' && (
@@ -717,6 +776,7 @@ function AppRouter() {
             onOpenCheckout={() => openCheckout('pro')}
             onOpenDemo={() => setDemoOpen(true)}
             onOpenAgentShield={openAgentShield}
+            onOpenAgentShieldDemo={openAgentShieldDemo}
             onOpenCoditAudit={openCoditAudit}
             onOpenCloudGuard={openCloudGuardAI}
             onOpenCloudGuardDemo={openCloudGuardDemo}
@@ -732,6 +792,8 @@ function AppRouter() {
             onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
             onOpenBotBlocker={openBotBlocker}
             onOpenBotBlockerDemo={openBotBlockerDemo}
+            onOpenDarkWeb={openDarkWeb}
+            onOpenDarkWebDemo={openDarkWebDemo}
           />
         )}
         {publicRoute === 'product' && (
@@ -754,6 +816,8 @@ function AppRouter() {
             onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
             onOpenBotBlocker={openBotBlocker}
             onOpenBotBlockerDemo={openBotBlockerDemo}
+            onOpenDarkWeb={openDarkWeb}
+            onOpenDarkWebDemo={openDarkWebDemo}
           />
         )}
         {publicRoute === 'cloudguard-demo' && (
@@ -800,6 +864,20 @@ function AppRouter() {
             onContactSales={() => navigatePublic('contact')}
           />
         )}
+        {publicRoute === 'darkweb-demo' && (
+          <DarkWebDemoPage
+            onBack={() => navigatePublic('product')}
+            onStartPlan={(planId, cycle) => openDarkWeb(planId, cycle)}
+            onContactSales={() => navigatePublic('contact')}
+          />
+        )}
+        {publicRoute === 'agentshield-demo' && (
+          <AgentShieldDemoPage
+            onBack={() => navigatePublic('home')}
+            onViewPlans={() => openAgentShield('billing')}
+            onOpenFullWorkspace={() => openAgentShield('overview')}
+          />
+        )}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
         {publicRoute === 'pricing' && (
           <PricingPage
@@ -820,6 +898,8 @@ function AppRouter() {
             onOpenAttackSurfaceDemo={openAttackSurfaceDemo}
             onOpenBotBlocker={openBotBlocker}
             onOpenBotBlockerDemo={openBotBlockerDemo}
+            onOpenDarkWeb={openDarkWeb}
+            onOpenDarkWebDemo={openDarkWebDemo}
           />
         )}
         {publicRoute === 'about' && <AboutPage />}

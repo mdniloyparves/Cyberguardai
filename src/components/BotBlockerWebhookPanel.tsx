@@ -4,6 +4,7 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  Clock,
   Code2,
   Send,
   ShieldAlert,
@@ -12,12 +13,14 @@ import {
 } from 'lucide-react';
 import { maskWebhookUrl, validateAlertWebhookUrl } from '../../shared/alertWebhooks';
 import {
+  BOTBLOCKER_DIGEST_INTERVAL_OPTIONS,
   BOTBLOCKER_WEBHOOK_EVENTS,
   buildBotBlockerDiscordPayload,
   buildBotBlockerSlackPayload,
   type BotBlockerAlertMessageInput,
   type BotBlockerWebhookAlertType,
   type BotBlockerWebhookConfig,
+  type BotBlockerWebhookDigestInterval,
   type BotBlockerWebhookProvider,
 } from '../../shared/botBlocker';
 
@@ -26,7 +29,7 @@ export interface BotBlockerWebhookDelivery {
   provider: BotBlockerWebhookProvider;
   eventType: BotBlockerWebhookAlertType;
   title: string;
-  status: 'sent' | 'simulated' | 'failed';
+  status: 'sent' | 'simulated' | 'queued' | 'throttled' | 'failed';
   statusCode: number | null;
   latencyMs: number;
   message: string;
@@ -37,13 +40,17 @@ export interface BotBlockerWebhookPanelProps {
   mode: 'demo' | 'live';
   config: BotBlockerWebhookConfig;
   deliveries: BotBlockerWebhookDelivery[];
+  sentLastHourCount: number;
+  digestQueueCount: number;
   busy: boolean;
   notice: string | null;
   onSaveConfig: (next: BotBlockerWebhookConfig) => Promise<void> | void;
   onDispatchAlert: (
     config: BotBlockerWebhookConfig,
     alert: BotBlockerAlertMessageInput,
+    options?: { isManualDigestFlush?: boolean },
   ) => Promise<void> | void;
+  onFlushDigest?: (config: BotBlockerWebhookConfig) => Promise<void> | void;
 }
 
 function SlackMark() {
@@ -66,10 +73,13 @@ export function BotBlockerWebhookPanel({
   mode,
   config,
   deliveries,
+  sentLastHourCount,
+  digestQueueCount,
   busy,
   notice,
   onSaveConfig,
   onDispatchAlert,
+  onFlushDigest,
 }: BotBlockerWebhookPanelProps) {
   const [draft, setDraft] = useState<BotBlockerWebhookConfig>(config);
   const [showPreview, setShowPreview] = useState(false);
@@ -81,7 +91,9 @@ export function BotBlockerWebhookPanel({
     syncedFromProp.url !== config.url ||
     syncedFromProp.provider !== config.provider ||
     syncedFromProp.enabled !== config.enabled ||
-    syncedFromProp.autoDispatch !== config.autoDispatch
+    syncedFromProp.autoDispatch !== config.autoDispatch ||
+    syncedFromProp.digestInterval !== config.digestInterval ||
+    syncedFromProp.maxAlertsPerHour !== config.maxAlertsPerHour
   ) {
     setSyncedFromProp(config);
     setDraft(config);
@@ -481,6 +493,170 @@ export function BotBlockerWebhookPanel({
         </div>
       </div>
 
+      {/* Notification Settings: Frequency Caps & Digest Intervals */}
+      <div className="border-t border-slate-800 pt-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 text-[#06B6D4]">
+              <Clock className="w-4 h-4" />
+              <h4 className="text-xs font-semibold text-white">
+                Notification Settings &middot; Frequency Caps &amp; Digest Intervals
+              </h4>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Prevent alert fatigue during DDoS spikes with hourly delivery caps, batched digests,
+              deduplication, and quiet hours.
+            </p>
+          </div>
+          {digestQueueCount > 0 && onFlushDigest && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onFlushDigest(draft)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold bg-[#06B6D4]/15 hover:bg-[#06B6D4]/25 text-[#06B6D4] border border-[#06B6D4]/40 rounded-md cursor-pointer shrink-0"
+            >
+              <Send className="w-3 h-3" />
+              <span>Flush {digestQueueCount} Queued Digest Alerts</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {BOTBLOCKER_DIGEST_INTERVAL_OPTIONS.map((opt) => {
+            const active = (draft.digestInterval || 'realtime') === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    digestInterval: opt.value as BotBlockerWebhookDigestInterval,
+                  }))
+                }
+                className={`text-left p-3 rounded-lg border transition-colors cursor-pointer space-y-0.5 ${
+                  active
+                    ? 'bg-cyan-500/10 border-[#06B6D4] text-white'
+                    : 'bg-[#090D16] border-slate-800 text-slate-400 hover:border-slate-700'
+                }`}
+              >
+                <p className="text-xs font-semibold text-white">{opt.label}</p>
+                <p className="text-[10px] text-slate-400 leading-snug">{opt.description}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-3.5 rounded-lg bg-[#090D16] border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-mono">
+              <span className="text-slate-400">Max Alerts / Hour</span>
+              <span className="text-[#06B6D4] tabular-nums">
+                {draft.maxAlertsPerHour ?? 12} / hr
+              </span>
+            </div>
+            <input
+              aria-label="Max webhook alerts per hour"
+              type="range"
+              min={1}
+              max={60}
+              value={draft.maxAlertsPerHour ?? 12}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, maxAlertsPerHour: Number(e.target.value) }))
+              }
+              className="w-full accent-[#06B6D4] cursor-pointer"
+            />
+            <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-slate-400">
+              <span>Sent this hour: {sentLastHourCount}</span>
+              <span
+                className={
+                  sentLastHourCount >= (draft.maxAlertsPerHour ?? 12)
+                    ? 'text-[#EF4444]'
+                    : 'text-[#10B981]'
+                }
+              >
+                {sentLastHourCount >= (draft.maxAlertsPerHour ?? 12) ? 'Cap reached' : 'Within cap'}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-[#090D16] border border-slate-800 space-y-2">
+            <label
+              htmlFor="bb-dedupe-window"
+              className="block text-[11px] font-mono text-slate-400"
+            >
+              Incident Deduplication
+            </label>
+            <select
+              id="bb-dedupe-window"
+              value={draft.dedupeWindowMinutes ?? 5}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, dedupeWindowMinutes: Number(e.target.value) }))
+              }
+              className="w-full px-3 py-2 text-xs bg-[#111827] border border-slate-700 rounded-md text-white font-mono outline-none focus:border-[#06B6D4]"
+            >
+              <option value={0}>Off (deliver duplicates)</option>
+              <option value={1}>Collapse within 1 min</option>
+              <option value={5}>Collapse within 5 min</option>
+              <option value={15}>Collapse within 15 min</option>
+              <option value={60}>Collapse within 60 min</option>
+            </select>
+            <p className="text-[10px] text-slate-400">
+              Groups identical bot type + endpoint events before dispatching.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-[#090D16] border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono text-slate-400">Quiet Hours</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(draft.quietHoursEnabled)}
+                aria-label="Enable quiet hours suppression"
+                onClick={() =>
+                  setDraft((prev) => ({ ...prev, quietHoursEnabled: !prev.quietHoursEnabled }))
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
+                  draft.quietHoursEnabled ? 'bg-[#10B981]' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform mt-0.5 ${
+                    draft.quietHoursEnabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                aria-label="Quiet hours start"
+                type="time"
+                disabled={!draft.quietHoursEnabled}
+                value={draft.quietHoursStart || '22:00'}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, quietHoursStart: e.target.value }))
+                }
+                className="px-2 py-1.5 text-xs bg-[#111827] border border-slate-700 rounded text-white font-mono disabled:opacity-40"
+              />
+              <input
+                aria-label="Quiet hours end"
+                type="time"
+                disabled={!draft.quietHoursEnabled}
+                value={draft.quietHoursEnd || '07:00'}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, quietHoursEnd: e.target.value }))
+                }
+                className="px-2 py-1.5 text-xs bg-[#111827] border border-slate-700 rounded text-white font-mono disabled:opacity-40"
+              />
+            </div>
+            <p className="text-[10px] text-slate-400">
+              Suppresses non-test webhook alerts during off-shift windows.
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Inline Validation / Status */}
       {localError && (
         <div className="p-3 rounded-lg bg-red-500/10 border border-[#EF4444]/40 text-xs text-[#EF4444] flex items-start gap-2">
@@ -551,14 +727,22 @@ export function BotBlockerWebhookPanel({
                           ? 'text-[#10B981]'
                           : d.status === 'simulated'
                             ? 'text-[#06B6D4]'
-                            : 'text-[#EF4444]'
+                            : d.status === 'queued'
+                              ? 'text-purple-400'
+                              : d.status === 'throttled'
+                                ? 'text-amber-400'
+                                : 'text-[#EF4444]'
                       }`}
                     >
                       {d.status === 'sent'
                         ? 'Delivered'
                         : d.status === 'simulated'
                           ? 'Simulated'
-                          : 'Failed'}
+                          : d.status === 'queued'
+                            ? 'Queued'
+                            : d.status === 'throttled'
+                              ? 'Capped'
+                              : 'Failed'}
                     </span>
                     <span className="font-mono text-[10px] uppercase text-slate-400">
                       {d.provider}

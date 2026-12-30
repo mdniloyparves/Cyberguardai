@@ -7,6 +7,7 @@ import {
   Cloud,
   Code2,
   Cpu,
+  Eye,
   FileText,
   FileWarning,
   Film,
@@ -63,6 +64,11 @@ import {
   type BotBlockerBillingCycle,
   type BotBlockerPlanId,
 } from '../../shared/botBlocker';
+import {
+  DARKWEB_META,
+  type DarkWebBillingCycle,
+  type DarkWebPlanId,
+} from '../../shared/darkWeb';
 import { SUBSCRIPTION_PLANS, type PlanId } from '../../shared/types';
 import { CloudGuardPlansGrid } from '../components/CloudGuardPlansGrid';
 import { CoditAuditPlansGrid } from '../components/CoditAuditPlansGrid';
@@ -72,6 +78,7 @@ import { VibeCodePlansGrid } from '../components/VibeCodePlansGrid';
 import { WebGuardPlansGrid } from '../components/WebGuardPlansGrid';
 import { AttackSurfacePlansGrid } from '../components/AttackSurfacePlansGrid';
 import { BotBlockerPlansGrid } from '../components/BotBlockerPlansGrid';
+import { DarkWebPlansGrid } from '../components/DarkWebPlansGrid';
 import { MotionCard, RevealBlock } from '../components/MotionGraphics';
 import type { PublicRoute } from '../components/PublicLayout';
 import { useAuth } from '../contexts/AuthContext';
@@ -95,6 +102,8 @@ interface ProductPageProps {
   onOpenAttackSurfaceDemo: () => void;
   onOpenBotBlocker: (planId?: BotBlockerPlanId, cycle?: BotBlockerBillingCycle) => void;
   onOpenBotBlockerDemo: () => void;
+  onOpenDarkWeb: (planId?: DarkWebPlanId, cycle?: DarkWebBillingCycle) => void;
+  onOpenDarkWebDemo: () => void;
 }
 
 const CORE_MODULES = [
@@ -176,6 +185,8 @@ export function ProductPage({
   onOpenAttackSurfaceDemo,
   onOpenBotBlocker,
   onOpenBotBlockerDemo,
+  onOpenDarkWeb,
+  onOpenDarkWebDemo,
 }: ProductPageProps) {
   const { user } = useAuth();
   const [cloudGuardCycle, setCloudGuardCycle] = useState<CloudGuardBillingCycle>('monthly');
@@ -185,6 +196,7 @@ export function ProductPage({
   const [webGuardCycle, setWebGuardCycle] = useState<WebGuardBillingCycle>('monthly');
   const [attackSurfaceCycle, setAttackSurfaceCycle] = useState<AttackSurfaceBillingCycle>('monthly');
   const [botBlockerCycle, setBotBlockerCycle] = useState<BotBlockerBillingCycle>('monthly');
+  const [darkWebCycle, setDarkWebCycle] = useState<DarkWebBillingCycle>('monthly');
   const corePlans = Object.values(SUBSCRIPTION_PLANS);
 
   return (
@@ -276,6 +288,13 @@ export function ProductPage({
           >
             <Bot className="w-4 h-4 text-[#06B6D4]" />
             <span>BotBlocker AI</span>
+          </a>
+          <a
+            href="#darkweb-watchdog"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#070B14] hover:bg-[#111827] text-[#8B5CF6] border border-[#8B5CF6]/45 rounded-md transition-colors"
+          >
+            <Eye className="w-4 h-4 text-[#8B5CF6]" />
+            <span>DarkWeb Watchdog</span>
           </a>
           <button
             type="button"
@@ -910,6 +929,71 @@ export function ProductPage({
 
         <p className="text-[11px] text-slate-500 leading-relaxed pt-2">
           {BOTBLOCKER_META.disclaimer} Paid tiers are verified via Airtm (
+          <span className="font-mono text-slate-300">mdniloyparves76@gmail.com</span>).
+        </p>
+      </section>
+
+      {/* DarkWeb Watchdog Flagship Section */}
+      <section
+        id="darkweb-watchdog"
+        className="space-y-8 border-t border-[#16243d] pt-14 scroll-mt-20 bg-[#070B14] -mx-6 px-6 py-12 rounded-2xl"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-3xl space-y-3">
+            <div className="flex items-center gap-2 text-[#8B5CF6]">
+              <Eye className="w-5 h-5" />
+              <span className="text-xs font-mono uppercase tracking-wider">
+                Flagship &middot; {DARKWEB_META.category}
+              </span>
+            </div>
+            <h2 className="text-3xl font-semibold text-white tracking-tight">
+              {DARKWEB_META.name}
+            </h2>
+            <p className="text-base text-purple-100/90">{DARKWEB_META.tagline}</p>
+            <p className="text-sm text-slate-400 leading-relaxed">{DARKWEB_META.description}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              <div className="flex items-center gap-2 text-xs text-slate-200">
+                <Eye className="w-4 h-4 text-[#8B5CF6] shrink-0" />
+                <span>Domain &amp; Email Breach Scanner</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-200">
+                <ShieldAlert className="w-4 h-4 text-[#EF4444] shrink-0" />
+                <span>Masked Passwords, API Keys &amp; Stealer Logs</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-200">
+                <ShieldCheck className="w-4 h-4 text-[#06B6D4] shrink-0" />
+                <span>24/7 Watchlist &amp; Multi-Channel Alerts</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenDarkWebDemo}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#8B5CF6] hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer"
+            >
+              <span>Try Live Demo</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenDarkWeb(undefined, darkWebCycle)}
+              className="px-5 py-2.5 text-sm font-medium bg-[#111827] hover:bg-slate-800 text-cyan-100 border border-[#06B6D4]/40 rounded-md transition-colors cursor-pointer"
+            >
+              Open Workspace
+            </button>
+          </div>
+        </div>
+
+        <DarkWebPlansGrid
+          billingCycle={darkWebCycle}
+          onBillingCycleChange={setDarkWebCycle}
+          onSelectPlan={(planId, cycle) => onOpenDarkWeb(planId, cycle)}
+          onContactSales={() => onNavigate('contact')}
+        />
+
+        <p className="text-[11px] text-slate-500 leading-relaxed pt-2">
+          {DARKWEB_META.disclaimer} Paid tiers are verified via Airtm (
           <span className="font-mono text-slate-300">mdniloyparves76@gmail.com</span>).
         </p>
       </section>

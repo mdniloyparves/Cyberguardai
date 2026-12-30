@@ -2053,6 +2053,11 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/$(pCol)/$(paymentId)).data.txHash == txHash;
     }
 
+    function saasPriceOk(d, sm, pm, em, sy, py, ey) {
+      return (d.billingCycle == 'monthly' && ((d.planId == 'starter' && d.amountUsd == sm) || (d.planId == 'professional' && d.amountUsd == pm) || (em >= 0 && d.planId == 'enterprise' && d.amountUsd == em)))
+        || (d.billingCycle == 'yearly' && ((d.planId == 'starter' && d.amountUsd == sy) || (d.planId == 'professional' && d.amountUsd == py) || (ey >= 0 && d.planId == 'enterprise' && d.amountUsd == ey)));
+    }
+
     // ---------- CloudGuard AI (Multi-Cloud Security Monitoring) ----------
     function isValidCloudGuardSub(data, userId) {
       return isValidSaaSSubCommon(data, userId)
@@ -2810,10 +2815,6 @@ service cloud.firestore {
     // ---------- AttackSurface AI (External Attack Surface Management) ----------
     function isValidAttackSurfaceSub(data, userId) {
       return isValidSaaSSubCommon(data, userId)
-        && data.keys().hasAll([
-          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
-          'maxDomains', 'freeTrialClaimed', 'periodKey', 'createdAt', 'updatedAt'
-        ])
         && data.keys().hasOnly([
           'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
           'maxDomains', 'freeTrialClaimed', 'freeTrialEmailHash', 'periodKey',
@@ -2823,16 +2824,7 @@ service cloud.firestore {
     }
 
     function isValidAttackSurfacePayment(data) {
-      return isValidSaaSPaymentBase(data) && (
-        (data.billingCycle == 'monthly' && (
-          (data.planId == 'starter' && data.amountUsd == 49) ||
-          (data.planId == 'professional' && data.amountUsd == 149)
-        )) ||
-        (data.billingCycle == 'yearly' && (
-          (data.planId == 'starter' && data.amountUsd == 468) ||
-          (data.planId == 'professional' && data.amountUsd == 1428)
-        ))
-      );
+      return isValidSaaSPaymentBase(data) && saasPriceOk(data, 49, 149, -1, 468, 1428, -1);
     }
 
     function isValidAttackSurfaceScan(data) {
@@ -2949,11 +2941,6 @@ service cloud.firestore {
     // ---------- BotBlocker AI (AI Bot Mitigation & Traffic Defense) ----------
     function isValidBotBlockerSub(data, userId) {
       return isValidSaaSSubCommon(data, userId)
-        && data.keys().hasAll([
-          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
-          'monthlyRequestLimit', 'maxDomains', 'freeTrialClaimed',
-          'periodKey', 'createdAt', 'updatedAt'
-        ])
         && data.keys().hasOnly([
           'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
           'monthlyRequestLimit', 'maxDomains', 'freeTrialClaimed',
@@ -2965,18 +2952,7 @@ service cloud.firestore {
     }
 
     function isValidBotBlockerPayment(data) {
-      return isValidSaaSPaymentBase(data) && (
-        (data.billingCycle == 'monthly' && (
-          (data.planId == 'starter' && data.amountUsd == 29) ||
-          (data.planId == 'professional' && data.amountUsd == 99) ||
-          (data.planId == 'enterprise' && data.amountUsd == 299)
-        )) ||
-        (data.billingCycle == 'yearly' && (
-          (data.planId == 'starter' && data.amountUsd == 276) ||
-          (data.planId == 'professional' && data.amountUsd == 948) ||
-          (data.planId == 'enterprise' && data.amountUsd == 2868)
-        ))
-      );
+      return isValidSaaSPaymentBase(data) && saasPriceOk(data, 29, 99, 299, 276, 948, 2868);
     }
 
     function isValidBotBlockerRules(data, userId) {
@@ -3127,6 +3103,125 @@ service cloud.firestore {
       allow list: if canListSaaSOwnedDoc();
       allow create: if isValidId(logId) && isSignedIn()
         && isValidBotBlockerAuditLog(incoming())
+        && isValidSaaSAuditLogCreateBase();
+      allow update, delete: if false;
+    }
+
+    // ---------- DarkWeb Watchdog (Dark Web Monitoring & Breach Intelligence) ----------
+    function isValidDarkWebSub(data, userId) {
+      return isValidSaaSSubCommon(data, userId)
+        && data.keys().hasOnly([
+          'ownerId', 'userEmail', 'planId', 'billingCycle', 'status',
+          'maxDomains', 'maxEmails', 'freeTrialClaimed', 'freeTrialEmailHash',
+          'periodKey', 'lastPaymentId', 'createdAt', 'updatedAt'
+        ])
+        && data.maxDomains is int && data.maxDomains >= -1 && data.maxDomains <= 10000
+        && data.maxEmails is int && data.maxEmails >= -1 && data.maxEmails <= 1000000;
+    }
+
+    function isValidDarkWebPayment(data) {
+      return isValidSaaSPaymentBase(data) && saasPriceOk(data, 20, 79, 199, 192, 756, 1908);
+    }
+
+    function isValidDarkWebWatchlist(data, userId) {
+      return data.keys().hasAll(['ownerId', 'items', 'alertChannels', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'items', 'alertChannels', 'updatedAt'])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.items is list && data.items.size() <= 30
+        && data.alertChannels is map
+        && data.alertChannels.keys().hasAll(['emailAlerts', 'webhookAlerts', 'telegramAlerts'])
+        && data.alertChannels.keys().hasOnly(['emailAlerts', 'webhookAlerts', 'telegramAlerts'])
+        && data.alertChannels.emailAlerts is bool
+        && data.alertChannels.webhookAlerts is bool
+        && data.alertChannels.telegramAlerts is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDarkWebAuditLog(data) {
+      return isValidSaaSAuditLogBase(data) && data.eventType in [
+        'darkweb_scan_executed',
+        'darkweb_breach_resolved',
+        'darkweb_watchlist_updated',
+        'darkweb_free_trial_claimed',
+        'darkweb_payment_submitted',
+        'darkweb_payment_approved',
+        'darkweb_payment_rejected',
+        'darkweb_payment_refunded',
+        'darkweb_subscription_updated'
+      ];
+    }
+
+    match /darkweb_subscriptions/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isValidDarkWebSub(incoming(), userId) && (
+        (isOwner(userId) && isValidSaaSSubOwnerCreateCommon()
+          && incoming().maxDomains == 0
+          && incoming().maxEmails == 1
+          && saasSubTrialOk('darkweb_trial_claims', 'darkweb_email_claims', userId, incoming().freeTrialEmailHash))
+        || (isAdmin() && incoming().createdAt == request.time && incoming().updatedAt == request.time)
+      );
+      allow update: if isValidId(userId) && isAdmin()
+        && isValidDarkWebSub(incoming(), userId)
+        && isValidSaaSSubAdminUpdateCommon()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'planId', 'billingCycle', 'status', 'maxDomains', 'maxEmails',
+          'periodKey', 'lastPaymentId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /darkweb_trial_claims/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidSaaSTrialClaimBase(userId)
+        && saasTrialOk('darkweb_subscriptions', 'darkweb_trial_claims', 'darkweb_email_claims', userId, incoming().emailHash);
+      allow update, delete: if false;
+    }
+
+    match /darkweb_email_claims/{emailHash} {
+      allow get: if canGetSaaSEmailClaim(emailHash);
+      allow list: if isAdmin();
+      allow create: if isValidSaaSEmailClaimBase(emailHash)
+        && saasEmailOk('darkweb_subscriptions', 'darkweb_trial_claims', 'darkweb_email_claims', emailHash);
+      allow update, delete: if false;
+    }
+
+    match /darkweb_payments/{paymentId} {
+      allow get: if canGetSaaSOwnedDoc(paymentId);
+      allow list: if canListSaaSOwnedDoc();
+      allow create: if isValidId(paymentId) && isVerified()
+        && isValidDarkWebPayment(incoming())
+        && isValidSaaSPaymentCreateBase()
+        && saasPayOk('darkweb_tx_claims', incoming().txHash, paymentId);
+      allow update: if isValidId(paymentId) && isAdmin()
+        && isValidDarkWebPayment(incoming())
+        && isValidSaaSPaymentUpdateBase();
+      allow delete: if false;
+    }
+
+    match /darkweb_tx_claims/{txHash} {
+      allow get: if canGetSaaSTxClaim(txHash);
+      allow list: if isAdmin();
+      allow create: if isValidSaaSTxClaimBase(txHash)
+        && saasTxOk('darkweb_payments', 'darkweb_tx_claims', txHash, incoming().paymentId);
+      allow update, delete: if false;
+    }
+
+    match /darkweb_watchlists/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isOwner(userId)
+        && isValidDarkWebWatchlist(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /darkweb_audit_logs/{logId} {
+      allow get: if canGetSaaSOwnedDoc(logId);
+      allow list: if canListSaaSOwnedDoc();
+      allow create: if isValidId(logId) && isSignedIn()
+        && isValidDarkWebAuditLog(incoming())
         && isValidSaaSAuditLogCreateBase();
       allow update, delete: if false;
     }

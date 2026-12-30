@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bot, ChevronDown, Cloud, Code2, Cpu, Menu, Radar, Shield, ShieldAlert, ShieldBan, ShieldCheck, Wrench, X } from 'lucide-react';
+import { Bot, ChevronDown, Cloud, Code2, Cpu, Eye, Menu, Radar, Shield, ShieldAlert, ShieldBan, ShieldCheck, Wrench, X } from 'lucide-react';
 import { LogoReticle } from './MotionGraphics';
 import { CONTACT_EMAIL } from '../../shared/types';
 import { useAuth } from '../contexts/AuthContext';
@@ -24,7 +24,9 @@ export type PublicRoute =
   | 'promptguard-demo'
   | 'webguard-demo'
   | 'attacksurface-demo'
-  | 'botblocker-demo';
+  | 'botblocker-demo'
+  | 'darkweb-demo'
+  | 'agentshield-demo';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;
@@ -39,6 +41,7 @@ interface PublicLayoutProps {
   onOpenWebGuard?: () => void;
   onOpenAttackSurface?: () => void;
   onOpenBotBlocker?: () => void;
+  onOpenDarkWeb?: () => void;
   children: React.ReactNode;
 }
 
@@ -55,6 +58,7 @@ export function PublicLayout({
   onOpenWebGuard,
   onOpenAttackSurface,
   onOpenBotBlocker,
+  onOpenDarkWeb,
   children,
 }: PublicLayoutProps) {
   const { user } = useAuth();
@@ -143,7 +147,8 @@ export function PublicLayout({
                       currentRoute === 'promptguard-demo' ||
                       currentRoute === 'webguard-demo' ||
                       currentRoute === 'attacksurface-demo' ||
-                      currentRoute === 'botblocker-demo'
+                      currentRoute === 'botblocker-demo' ||
+                      currentRoute === 'darkweb-demo'
                         ? 'text-white border-blue-500'
                         : 'text-slate-300 border-transparent hover:text-white hover:border-slate-500'
                     }`}
@@ -318,6 +323,22 @@ export function PublicLayout({
                             <p className="text-[11px] text-slate-400">Bot mitigation &amp; traffic defense</p>
                           </div>
                         </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleProductAction(() =>
+                              onOpenDarkWeb ? onOpenDarkWeb() : onNavigate('product'),
+                            )
+                          }
+                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#11203b] flex items-start gap-3 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4 text-[#8B5CF6] shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">DarkWeb Watchdog</p>
+                            <p className="text-[11px] text-slate-400">Breach &amp; stealer log monitoring</p>
+                          </div>
+                        </button>
                         <div className="border-t border-[#16243d] pt-1 mt-1 space-y-1">
                           <button
                             type="button"
@@ -374,6 +395,14 @@ export function PublicLayout({
                             className="w-full text-left px-3 py-2 rounded-lg bg-[#090D16] hover:bg-[#111827] border border-[#06B6D4]/30 text-xs font-semibold text-[#06B6D4] transition-colors cursor-pointer"
                           >
                             Try BotBlocker AI Demo &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNav('darkweb-demo')}
+                            className="w-full text-left px-3 py-2 rounded-lg bg-[#070B14] hover:bg-[#111827] border border-[#8B5CF6]/40 text-xs font-semibold text-[#8B5CF6] transition-colors cursor-pointer"
+                          >
+                            Try DarkWeb Watchdog Demo &rarr;
                           </button>
                         </div>
                       </div>
@@ -580,6 +609,24 @@ export function PublicLayout({
               >
                 Try BotBlocker AI Demo &rarr;
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleProductAction(() =>
+                    onOpenDarkWeb ? onOpenDarkWeb() : onNavigate('product'),
+                  )
+                }
+                className="block w-full text-left text-xs text-[#8B5CF6] hover:text-purple-300 py-1"
+              >
+                DarkWeb Watchdog
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('darkweb-demo')}
+                className="block w-full text-left text-xs font-semibold text-[#06B6D4] hover:text-cyan-300 py-1"
+              >
+                Try DarkWeb Watchdog Demo &rarr;
+              </button>
             </div>
             {onOpenCheckout && (
               <button
@@ -623,15 +670,6 @@ export function PublicLayout({
               Detect Threats. Verify Reality. Protect Digital Identity. Built for individuals,
               security analysts, and organizations demanding transparent, auditable verification.
             </p>
-            <p className="text-sm text-slate-400">
-              Contact:{' '}
-              <a
-                href={`mailto:${CONTACT_EMAIL}`}
-                className="text-slate-300 hover:text-white underline underline-offset-4 font-mono text-xs"
-              >
-                {CONTACT_EMAIL}
-              </a>
-            </p>
           </div>
           <div className="space-y-2.5 text-sm">
             <p className="font-medium text-slate-200">Platform</p>
@@ -652,30 +690,6 @@ export function PublicLayout({
             </button>
             <button type="button" onClick={() => handleNav('contact')} className="block text-slate-400 hover:text-white transition-colors">
               Contact
-            </button>
-            <button type="button" onClick={() => handleNav('cloudguard-demo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
-              CloudGuard AI Demo
-            </button>
-            <button type="button" onClick={() => handleNav('vibe-code-demo')} className="block text-emerald-400 hover:text-emerald-300 transition-colors">
-              Vibe-Code Security Demo
-            </button>
-            <button type="button" onClick={() => handleNav('phishguard-demo')} className="block text-red-400 hover:text-red-300 transition-colors">
-              PhishGuard AI Demo
-            </button>
-            <button type="button" onClick={() => handleNav('promptguard-demo')} className="block text-violet-400 hover:text-violet-300 transition-colors">
-              PromptGuard AI Demo
-            </button>
-            <button type="button" onClick={() => handleNav('webguard-demo')} className="block text-sky-400 hover:text-sky-300 transition-colors">
-              WebGuard AI Demo
-            </button>
-            <button type="button" onClick={() => handleNav('attacksurface-demo')} className="block text-cyan-300 hover:text-cyan-200 transition-colors">
-              AttackSurface AI Demo
-            </button>
-            <button type="button" onClick={() => handleNav('botblocker-demo')} className="block text-[#06B6D4] hover:text-cyan-300 transition-colors">
-              BotBlocker AI Demo
-            </button>
-            <button type="button" onClick={() => handleNav('promo')} className="block text-cyan-400 hover:text-cyan-300 transition-colors">
-              Promo Video (30s)
             </button>
           </div>
           <div className="space-y-2.5 text-sm">

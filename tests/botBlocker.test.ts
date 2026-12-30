@@ -21,12 +21,14 @@ import {
   createInitialTrafficSeries,
   createSeedCustomRules,
   evaluateSimulatedAttack,
+  evaluateWebhookDispatchPolicy,
   formatBotBlockerDomainLimit,
   formatBotBlockerRequestLimit,
   generateBotBlockerKeyPrefix,
   getBotBlockerAmountUsd,
   ipMatchesPattern,
   isValidIpOrCidrOrWildcard,
+  isWithinQuietHours,
   matchGlobSafe,
   parseCustomRuleExpression,
   testCustomRule,
@@ -162,12 +164,8 @@ test('Firestore rules and firebase-blueprint.json register all 8 BotBlocker AI c
   }
 
   assert.ok(rules.includes('incoming().monthlyRequestLimit == 1000'));
-  assert.ok(rules.includes('data.amountUsd == 29'));
-  assert.ok(rules.includes('data.amountUsd == 276'));
-  assert.ok(rules.includes('data.amountUsd == 99'));
-  assert.ok(rules.includes('data.amountUsd == 948'));
-  assert.ok(rules.includes('data.amountUsd == 299'));
-  assert.ok(rules.includes('data.amountUsd == 2868'));
+  assert.ok(rules.includes('function saasPriceOk(d, sm, pm, em, sy, py, ey)'));
+  assert.ok(rules.includes('saasPriceOk(data, 29, 99, 299, 276, 948, 2868)'));
 });
 
 test('BotBlocker AI CSV report exports traffic stats, threat log, and neutralizes formulas', () => {
@@ -330,6 +328,43 @@ test('BotBlocker AI Slack and Discord webhook payloads format alerts safely', ()
   assert.deepEqual(discordPayload.allowed_mentions.parse, []);
   assert.ok(discordPayload.embeds[0].title.includes('[TEST]'));
   assert.equal(discordPayload.embeds[0].color, 0x06b6d4);
+
+  // Quiet hours wrap-around and notification policy checks
+  assert.equal(isWithinQuietHours('23:30', '22:00', '07:00'), true);
+  assert.equal(isWithinQuietHours('06:15', '22:00', '07:00'), true);
+  assert.equal(isWithinQuietHours('14:00', '22:00', '07:00'), false);
+
+  const capped = evaluateWebhookDispatchPolicy({
+    config: { ...defaults, maxAlertsPerHour: 5, digestInterval: 'realtime' },
+    sentLastHourCount: 5,
+  });
+  assert.equal(capped.decision, 'rate_limited');
+
+  const queued = evaluateWebhookDispatchPolicy({
+    config: { ...defaults, maxAlertsPerHour: 20, digestInterval: 'hourly' },
+    sentLastHourCount: 2,
+  });
+  assert.equal(queued.decision, 'queue_digest');
+
+  const quiet = evaluateWebhookDispatchPolicy({
+    config: {
+      ...defaults,
+      quietHoursEnabled: true,
+      quietHoursStart: '22:00',
+      quietHoursEnd: '07:00',
+    },
+    sentLastHourCount: 0,
+    currentHHMM: '02:00',
+  });
+  assert.equal(quiet.decision, 'suppressed_quiet_hours');
+
+  const testBypass = evaluateWebhookDispatchPolicy({
+    config: { ...defaults, maxAlertsPerHour: 1, digestInterval: 'daily', quietHoursEnabled: true },
+    sentLastHourCount: 99,
+    currentHHMM: '02:00',
+    isTest: true,
+  });
+  assert.equal(testBypass.decision, 'send_now');
 });
 
 

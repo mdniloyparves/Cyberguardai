@@ -449,6 +449,7 @@ export async function saveBotBlockerRules(params: {
     payload.customRules = params.customRules.slice(0, BOTBLOCKER_MAX_CUSTOM_RULES);
   }
   if (params.webhookConfig) {
+    const digestVal = params.webhookConfig.digestInterval;
     payload.webhookConfig = {
       enabled: Boolean(params.webhookConfig.enabled),
       provider: params.webhookConfig.provider === 'discord' ? 'discord' : 'slack',
@@ -458,6 +459,21 @@ export async function saveBotBlockerRules(params: {
       autoDispatch: Boolean(params.webhookConfig.autoDispatch),
       events: (params.webhookConfig.events || []).slice(0, 4),
       mentionTag: params.webhookConfig.mentionTag || 'none',
+      maxAlertsPerHour: Math.max(
+        1,
+        Math.min(120, Math.round(params.webhookConfig.maxAlertsPerHour ?? 12)),
+      ),
+      digestInterval:
+        digestVal === '15m' || digestVal === 'hourly' || digestVal === 'daily'
+          ? digestVal
+          : 'realtime',
+      dedupeWindowMinutes: Math.max(
+        0,
+        Math.min(60, Math.round(params.webhookConfig.dedupeWindowMinutes ?? 5)),
+      ),
+      quietHoursEnabled: Boolean(params.webhookConfig.quietHoursEnabled),
+      quietHoursStart: String(params.webhookConfig.quietHoursStart || '22:00').slice(0, 5),
+      quietHoursEnd: String(params.webhookConfig.quietHoursEnd || '07:00').slice(0, 5),
     };
   }
   await setDoc(doc(db, 'botblocker_rules', params.uid), payload);

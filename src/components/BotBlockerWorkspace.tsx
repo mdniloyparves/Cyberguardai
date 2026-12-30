@@ -43,6 +43,7 @@ import {
   createInitialTrafficSeries,
   createSeedCustomRules,
   evaluateSimulatedAttack,
+  evaluateWebhookDispatchPolicy,
   generateBotBlockerKeyPrefix,
   type BotAttackPreset,
   type BotBlockerAction,
@@ -161,6 +162,8 @@ export function BotBlockerWorkspace({
   const [webhookBusy, setWebhookBusy] = useState(false);
   const [webhookNotice, setWebhookNotice] = useState<string | null>(null);
   const [webhookDeliveries, setWebhookDeliveries] = useState<BotBlockerWebhookDelivery[]>([]);
+  const [sentWebhookTimestamps, setSentWebhookTimestamps] = useState<number[]>([]);
+  const [digestQueue, setDigestQueue] = useState<BotBlockerAlertMessageInput[]>([]);
 
   const [siteDomain, setSiteDomain] = useState('shop.example.com');
   const [keyLabel, setKeyLabel] = useState('Production Checkout & Login');
@@ -495,15 +498,72 @@ export function BotBlockerWorkspace({
     }
   };
 
+  const sentLastHourCount = useMemo(() => {
+    const cutoff = Date.now() - 3_600_000;
+    return sentWebhookTimestamps.filter((t) => t >= cutoff).length;
+  }, [sentWebhookTimestamps]);
+
   const handleDispatchWebhookAlert = async (
     targetConfig: BotBlockerWebhookConfig,
     alert: BotBlockerAlertMessageInput,
+    options?: { isManualDigestFlush?: boolean },
   ) => {
+    const policy = evaluateWebhookDispatchPolicy({
+      config: targetConfig,
+      sentLastHourCount,
+      isTest: alert.isTest,
+      isManualDigestFlush: options?.isManualDigestFlush,
+    });
+
+    if (policy.decision === 'queue_digest') {
+      setDigestQueue((prev) => [alert, ...prev].slice(0, 50));
+      setWebhookDeliveries((prev) =>
+        [
+          {
+            id: `dig_q_${Date.now()}`,
+            provider: targetConfig.provider,
+            eventType: alert.eventType,
+            title: alert.title,
+            status: 'queued' as const,
+            statusCode: null,
+            latencyMs: 0,
+            message: policy.reason,
+            timeLabel: 'Queued',
+          },
+          ...prev,
+        ].slice(0, 12),
+      );
+      setWebhookNotice(policy.reason);
+      return;
+    }
+
+    if (policy.decision === 'rate_limited' || policy.decision === 'suppressed_quiet_hours') {
+      setWebhookDeliveries((prev) =>
+        [
+          {
+            id: `cap_wh_${Date.now()}`,
+            provider: targetConfig.provider,
+            eventType: alert.eventType,
+            title: alert.title,
+            status: 'throttled' as const,
+            statusCode: 429,
+            latencyMs: 0,
+            message: policy.reason,
+            timeLabel: 'Held',
+          },
+          ...prev,
+        ].slice(0, 12),
+      );
+      setWebhookNotice(policy.reason);
+      return;
+    }
+
     setWebhookBusy(true);
     setWebhookNotice(null);
     const providerLabel = targetConfig.provider === 'slack' ? 'Slack' : 'Discord';
 
     try {
+      setSentWebhookTimestamps((prev) => [...prev.slice(-119), Date.now()]);
       if (mode === 'live' && user?.uid && targetConfig.url.trim()) {
         const authHeader = await getBotBlockerAuthHeader();
         const res = await fetch('/api/botblocker/webhooks/dispatch', {
@@ -1315,10 +1375,38 @@ export function BotBlockerWorkspace({
         mode={mode}
         config={webhookConfig}
         deliveries={webhookDeliveries}
+        sentLastHourCount={sentLastHourCount}
+        digestQueueCount={digestQueue.length}
         busy={webhookBusy}
         notice={webhookNotice}
         onSaveConfig={handleSaveWebhookConfig}
         onDispatchAlert={handleDispatchWebhookAlert}
+        onFlushDigest={async (cfg) => {
+          if (digestQueue.length === 0) return;
+          const totalBlockedSum = digestQueue.reduce(
+            (sum, item) => sum + (item.requestsBlocked || 0),
+            0,
+          );
+          const highestScore = Math.max(
+            ...digestQueue.map((item) => item.threatScore ?? 80),
+          );
+          const count = digestQueue.length;
+          setDigestQueue([]);
+          await handleDispatchWebhookAlert(
+            cfg,
+            {
+              eventType: 'attack_spike_detected',
+              severity: highestScore >= 90 ? 'critical' : 'high',
+              title: `BotBlocker AI Digest: ${count} Security Incidents`,
+              summary: `Batched digest containing ${count} queued incident(s) with ${totalBlockedSum.toLocaleString()} total mitigated requests.`,
+              threatScore: highestScore,
+              requestsBlocked: totalBlockedSum,
+              channelLabel: cfg.channelLabel,
+              mentionTag: cfg.mentionTag,
+            },
+            { isManualDigestFlush: true },
+          );
+        }}
       />
 
       {/* Quick Integration Snippet & API Key Generator */}

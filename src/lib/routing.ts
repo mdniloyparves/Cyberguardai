@@ -54,6 +54,12 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/products/botblocker-ai/demo': 'botblocker-demo',
   '/botblocker-ai/demo': 'botblocker-demo',
   '/botblocker/demo': 'botblocker-demo',
+  '/products/darkweb-watchdog/demo': 'darkweb-demo',
+  '/darkweb-watchdog/demo': 'darkweb-demo',
+  '/darkweb/demo': 'darkweb-demo',
+  '/products/agentshield-ai/demo': 'agentshield-demo',
+  '/agentshield-ai/demo': 'agentshield-demo',
+  '/agentshield/demo': 'agentshield-demo',
 };
 
 const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
@@ -114,6 +120,10 @@ const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
   '/botblocker': 'botblocker-ai',
   '/dashboard/botblocker-ai': 'botblocker-ai',
   '/dashboard/botblocker': 'botblocker-ai',
+  '/darkweb-watchdog': 'darkweb-watchdog',
+  '/darkweb': 'darkweb-watchdog',
+  '/dashboard/darkweb-watchdog': 'darkweb-watchdog',
+  '/dashboard/darkweb': 'darkweb-watchdog',
 };
 
 export type ParsedAppPath =
@@ -194,5 +204,7 @@ export function buildPublicPath(route: PublicRoute): string {
   if (route === 'webguard-demo') return '/products/webguard-ai/demo';
   if (route === 'attacksurface-demo') return '/products/attacksurface-ai/demo';
   if (route === 'botblocker-demo') return '/products/botblocker-ai/demo';
+  if (route === 'darkweb-demo') return '/products/darkweb-watchdog/demo';
+  if (route === 'agentshield-demo') return '/products/agentshield-ai/demo';
   return `/${route}`;
 }

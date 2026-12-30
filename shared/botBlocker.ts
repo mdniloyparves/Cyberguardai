@@ -1219,6 +1219,19 @@ export const BOTBLOCKER_WEBHOOK_EVENTS: readonly BotBlockerWebhookEventMeta[] = 
 export const BOTBLOCKER_WEBHOOK_EVENT_IDS: readonly BotBlockerWebhookAlertType[] =
   BOTBLOCKER_WEBHOOK_EVENTS.map((e) => e.id);
 
+export type BotBlockerWebhookDigestInterval = 'realtime' | '15m' | 'hourly' | 'daily';
+
+export const BOTBLOCKER_DIGEST_INTERVAL_OPTIONS: readonly {
+  value: BotBlockerWebhookDigestInterval;
+  label: string;
+  description: string;
+}[] = [
+  { value: 'realtime', label: 'Real-time', description: 'Dispatch each matching alert immediately.' },
+  { value: '15m', label: '15-min Digest', description: 'Batch incidents into a summary every 15 minutes.' },
+  { value: 'hourly', label: 'Hourly Digest', description: 'Consolidate incidents into one hourly report.' },
+  { value: 'daily', label: 'Daily Digest', description: 'Send a single daily incident summary.' },
+];
+
 export interface BotBlockerWebhookConfig {
   enabled: boolean;
   provider: BotBlockerWebhookProvider;
@@ -1228,6 +1241,12 @@ export interface BotBlockerWebhookConfig {
   autoDispatch: boolean;
   events: BotBlockerWebhookAlertType[];
   mentionTag: 'none' | 'here' | 'channel';
+  maxAlertsPerHour?: number; // 1-120
+  digestInterval?: BotBlockerWebhookDigestInterval;
+  dedupeWindowMinutes?: number; // 0, 1, 5, 15, 60
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: string; // HH:MM
+  quietHoursEnd?: string; // HH:MM
 }
 
 export function createDefaultBotBlockerWebhookConfig(): BotBlockerWebhookConfig {
@@ -1240,7 +1259,74 @@ export function createDefaultBotBlockerWebhookConfig(): BotBlockerWebhookConfig 
     autoDispatch: true,
     events: ['attack_spike_detected', 'ip_auto_blocked'],
     mentionTag: 'here',
+    maxAlertsPerHour: 12,
+    digestInterval: 'realtime',
+    dedupeWindowMinutes: 5,
+    quietHoursEnabled: false,
+    quietHoursStart: '22:00',
+    quietHoursEnd: '07:00',
   };
+}
+
+export function isWithinQuietHours(
+  timeHHMM: string,
+  startHHMM = '22:00',
+  endHHMM = '07:00',
+): boolean {
+  const toMin = (v: string) => {
+    const [h, m] = v.split(':').map((p) => Number.parseInt(p, 10));
+    if (Number.isNaN(h) || Number.isNaN(m)) return -1;
+    return Math.max(0, Math.min(23, h)) * 60 + Math.max(0, Math.min(59, m));
+  };
+  const now = toMin(timeHHMM);
+  const start = toMin(startHHMM);
+  const end = toMin(endHHMM);
+  if (now < 0 || start < 0 || end < 0 || start === end) return false;
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+
+export function evaluateWebhookDispatchPolicy(params: {
+  config: BotBlockerWebhookConfig;
+  sentLastHourCount: number;
+  currentHHMM?: string;
+  isTest?: boolean;
+  isManualDigestFlush?: boolean;
+}): { decision: 'send_now' | 'queue_digest' | 'rate_limited' | 'suppressed_quiet_hours'; reason: string } {
+  const { config, sentLastHourCount, isTest, isManualDigestFlush } = params;
+  if (isTest || isManualDigestFlush) {
+    return { decision: 'send_now', reason: 'Manual test/flush bypasses caps and digest batching.' };
+  }
+
+  const nowDate = new Date();
+  const hhmm =
+    params.currentHHMM ||
+    `${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`;
+  if (config.quietHoursEnabled && isWithinQuietHours(hhmm, config.quietHoursStart, config.quietHoursEnd)) {
+    return {
+      decision: 'suppressed_quiet_hours',
+      reason: `Held during quiet hours (${config.quietHoursStart || '22:00'}–${config.quietHoursEnd || '07:00'}).`,
+    };
+  }
+
+  const cap = Math.max(1, Math.min(120, Math.round(config.maxAlertsPerHour ?? 12)));
+  if (sentLastHourCount >= cap) {
+    return {
+      decision: 'rate_limited',
+      reason: `Hourly frequency cap reached (${sentLastHourCount}/${cap} alerts sent this hour).`,
+    };
+  }
+
+  const interval = config.digestInterval || 'realtime';
+  if (interval !== 'realtime') {
+    const label =
+      BOTBLOCKER_DIGEST_INTERVAL_OPTIONS.find((o) => o.value === interval)?.label || interval;
+    return {
+      decision: 'queue_digest',
+      reason: `Queued for next ${label} batch.`,
+    };
+  }
+
+  return { decision: 'send_now', reason: 'Ready for immediate delivery.' };
 }
 
 export interface BotBlockerAlertMessageInput {

@@ -17,6 +17,7 @@ import { AdminVibeCodeTab } from '../components/AdminVibeCodeTab';
 import { AdminWebGuardTab } from '../components/AdminWebGuardTab';
 import { AdminAttackSurfaceTab } from '../components/AdminAttackSurfaceTab';
 import { AdminBotBlockerTab } from '../components/AdminBotBlockerTab';
+import { AdminDarkWebTab } from '../components/AdminDarkWebTab';
 import { ModelManagementPanel } from '../components/ModelManagementPanel';
 import { RiskLabel, scanTypeLabel } from '../components/RiskText';
 import { useAuth } from '../contexts/AuthContext';
@@ -138,7 +139,7 @@ export function AdminPanelPage({
     }>
   >([]);
   const [tab, setTab] = useState<
-    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'vibe-code' | 'phishguard-ai' | 'promptguard-ai' | 'webguard-ai' | 'attacksurface-ai' | 'botblocker-ai' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
+    'payments' | 'inbox' | 'agentshield' | 'codit-audit' | 'cloudguard' | 'vibe-code' | 'phishguard-ai' | 'promptguard-ai' | 'webguard-ai' | 'attacksurface-ai' | 'botblocker-ai' | 'darkweb-watchdog' | 'users' | 'providers' | 'models' | 'scans' | 'audit'
   >('payments');
 
   const loadAll = async () => {
@@ -604,6 +605,7 @@ export function AdminPanelPage({
             { id: 'webguard-ai', label: 'WebGuard AI' },
             { id: 'attacksurface-ai', label: 'AttackSurface AI' },
             { id: 'botblocker-ai', label: 'BotBlocker AI' },
+            { id: 'darkweb-watchdog', label: 'DarkWeb Watchdog' },
             { id: 'users', label: 'Users & Plans' },
             { id: 'providers', label: 'Integration Status' },
             { id: 'models', label: 'Model Management' },
@@ -926,6 +928,13 @@ export function AdminPanelPage({
 
       {tab === 'botblocker-ai' && (
         <AdminBotBlockerTab
+          isAdmin={isAdmin}
+          adminEmail={user?.email ?? null}
+        />
+      )}
+
+      {tab === 'darkweb-watchdog' && (
+        <AdminDarkWebTab
           isAdmin={isAdmin}
           adminEmail={user?.email ?? null}
         />
