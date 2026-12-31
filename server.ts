@@ -351,16 +351,6 @@ const alertWebhookTestLimiter = rateLimit({
   message: { error: 'Too many alert webhook tests. Please wait a minute and try again.' },
 });
 
-const promoTtsLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 9,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: rateLimitKey,
-  validate: { xForwardedForHeader: false, default: true },
-  message: { error: 'Voiceover generation rate limit reached. Please wait a minute and retry.' },
-});
-
 const adminAuthLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
@@ -1443,85 +1433,6 @@ app.post('/api/support-chat', sensitiveLimiter, async (req: Request, res: Respon
     const rawMessage = err instanceof Error ? err.message : String(err);
     const info = extractGeminiError(err);
     res.status(info.status).json({ error: info.message, details: rawMessage.slice(0, 400) });
-  }
-});
-
-// ---------- Promotional Video Voiceover TTS (Gemini 3.8 Flash Lite TTS) ----------
-const promoVoiceoverSchema = z.object({
-  segment: z.enum(['act1', 'act2', 'act3']),
-  voice: z.enum(['Charon', 'Fenrir']).default('Charon'),
-  text: z.string().trim().min(5, 'Voiceover script is too short.').max(360, 'Segment text must be 360 characters or fewer.'),
-});
-
-const PROMO_STYLE_BY_SEGMENT: Record<'act1' | 'act2' | 'act3', string> = {
-  act1: 'Deep, tense, authoritative male movie-trailer voiceover narrator, calm urgency, deliberate pacing with gravitas',
-  act2: 'Deep, confident, futuristic, authoritative male tech-brand commercial voiceover narrator, crisp articulation, inspiring resolve',
-  act3: 'Deep, warm, commanding male commercial voiceover close, clean memorable delivery, slight confident pause before the call to action',
-};
-
-app.post('/api/promo/voiceover', promoTtsLimiter, async (req: Request, res: Response) => {
-  const parsed = promoVoiceoverSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid voiceover request.' });
-    return;
-  }
-
-  const audioAi = getAudioGeminiClient();
-  if (!audioAi || !isGeminiConfigured()) {
-    res.status(503).json({
-      error:
-        'Gemini API key is not configured on this server. Set GEMINI_API_KEY in Settings > Secrets to generate AI voiceover audio.',
-      code: 'GEMINI_NOT_CONFIGURED',
-    });
-    return;
-  }
-
-  const { segment, voice, text } = parsed.data;
-  const style = PROMO_STYLE_BY_SEGMENT[segment];
-
-  try {
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style,
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'en-US',
-            voice,
-          },
-        ],
-      },
-      store: false,
-    });
-
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
-      res.status(502).json({
-        error: 'Voiceover service returned no audio data. Please try again.',
-      });
-      return;
-    }
-
-    const wavBuffer = Buffer.from(audio.data, 'base64');
-    res.setHeader('Content-Type', audio.mime_type || 'audio/wav');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Length', String(wavBuffer.length));
-    res.send(wavBuffer);
-  } catch (err) {
-    const info = extractGeminiError(err);
-    res.status(info.status).json({ error: info.message });
   }
 });
 

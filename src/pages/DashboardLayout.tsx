@@ -23,12 +23,27 @@ import {
   ShieldAlert,
   ShieldBan,
   ShieldCheck,
+  SlidersHorizontal,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { CriticalThreatToastBar } from '../components/CriticalThreatToastBar';
 import { LogoReticle } from '../components/MotionGraphics';
+import { ThreatAlertSettingsModal } from '../components/ThreatAlertSettingsModal';
 import { useAuth } from '../contexts/AuthContext';
+import {
+  loadAlertAudioEnabled,
+  playAudioEnabledChime,
+  saveAlertAudioEnabled,
+} from '../utils/threatAlertAudio';
+import {
+  loadThreatAlertSettings,
+  saveThreatAlertSettings,
+  type ThreatAlertSettings,
+} from '../utils/threatAlertSettings';
 
 export type DashboardRoute =
   | 'overview'
@@ -99,6 +114,47 @@ export function DashboardLayout({
   const [verifyStatus, setVerifyStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
   const [verifyCooldown, setVerifyCooldown] = useState(0);
+  const [alertAudioEnabled, setAlertAudioEnabled] = useState<boolean>(() =>
+    loadAlertAudioEnabled(),
+  );
+  const [alertSettings, setAlertSettings] = useState<ThreatAlertSettings>(() =>
+    loadThreatAlertSettings(user?.uid ?? null),
+  );
+  const [alertSettingsOpen, setAlertSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    setAlertSettings(loadThreatAlertSettings(user?.uid ?? null));
+  }, [user?.uid]);
+
+  const handleToggleAlertAudio = () => {
+    const next = !alertAudioEnabled;
+    setAlertAudioEnabled(next);
+    saveAlertAudioEnabled(next);
+    if (next) {
+      playAudioEnabledChime();
+      if (alertSettings.audioMinSeverity === 'off') {
+        const restored: ThreatAlertSettings = {
+          ...alertSettings,
+          audioMinSeverity: 'critical',
+        };
+        setAlertSettings(restored);
+        saveThreatAlertSettings(user?.uid ?? null, restored);
+      }
+    }
+  };
+
+  const handleSaveAlertSettings = (next: ThreatAlertSettings, shouldEnableAudio?: boolean) => {
+    setAlertSettings(next);
+    saveThreatAlertSettings(user?.uid ?? null, next);
+    if (typeof shouldEnableAudio === 'boolean') {
+      const wasEnabled = alertAudioEnabled;
+      setAlertAudioEnabled(shouldEnableAudio);
+      saveAlertAudioEnabled(shouldEnableAudio);
+      if (shouldEnableAudio && !wasEnabled) {
+        playAudioEnabledChime();
+      }
+    }
+  };
 
   useEffect(() => {
     if (verifyCooldown <= 0) return;
@@ -338,7 +394,41 @@ export function DashboardLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              aria-pressed={alertAudioEnabled}
+              title={
+                alertAudioEnabled
+                  ? 'Critical threat audio cues enabled (click to mute)'
+                  : 'Enable futuristic audio cues for critical threats'
+              }
+              onClick={handleToggleAlertAudio}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                alertAudioEnabled
+                  ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25'
+                  : 'bg-[#3b2116]/80 border-[#5a3727] text-slate-300 hover:text-white hover:border-[#7c4d38]'
+              }`}
+            >
+              {alertAudioEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-cyan-300" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+              )}
+              <span className="hidden sm:inline">Alert Audio</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label="Alert threshold settings"
+              title="Configure threat alert thresholds"
+              onClick={() => setAlertSettingsOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border bg-[#3b2116]/80 border-[#5a3727] text-slate-300 hover:text-white hover:border-[#7c4d38] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Thresholds</span>
+            </button>
+
             {currentRoute !== 'url-scanner' && (
               <button
                 type="button"
@@ -350,6 +440,22 @@ export function DashboardLayout({
             )}
           </div>
         </header>
+
+        <CriticalThreatToastBar
+          onNavigate={onNavigate}
+          audioEnabled={alertAudioEnabled}
+          onToggleAudio={handleToggleAlertAudio}
+          settings={alertSettings}
+          onOpenSettings={() => setAlertSettingsOpen(true)}
+        />
+
+        <ThreatAlertSettingsModal
+          open={alertSettingsOpen}
+          settings={alertSettings}
+          audioEnabled={alertAudioEnabled}
+          onClose={() => setAlertSettingsOpen(false)}
+          onSave={handleSaveAlertSettings}
+        />
 
         {firestoreNotice && (
           <div className="bg-red-950/45 border-b border-red-800/70 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-red-200 no-print">

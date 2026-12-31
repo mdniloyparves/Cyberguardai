@@ -34,7 +34,6 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/login': 'login',
   '/register': 'register',
   '/reset-password': 'reset-password',
-  '/promo': 'promo',
   '/products/cloudguard-ai/demo': 'cloudguard-demo',
   '/cloudguard-ai/demo': 'cloudguard-demo',
   '/products/vibe-code/demo': 'vibe-code-demo',
@@ -60,6 +59,8 @@ const PUBLIC_ROUTE_MAP: Record<string, PublicRoute> = {
   '/products/agentshield-ai/demo': 'agentshield-demo',
   '/agentshield-ai/demo': 'agentshield-demo',
   '/agentshield/demo': 'agentshield-demo',
+  '/commercial': 'commercial',
+  '/promo-60s': 'commercial',
 };
 
 const DASHBOARD_ROUTE_MAP: Record<string, DashboardRoute> = {
@@ -206,5 +207,6 @@ export function buildPublicPath(route: PublicRoute): string {
   if (route === 'botblocker-demo') return '/products/botblocker-ai/demo';
   if (route === 'darkweb-demo') return '/products/darkweb-watchdog/demo';
   if (route === 'agentshield-demo') return '/products/agentshield-ai/demo';
+  if (route === 'commercial') return '/commercial';
   return `/${route}`;
 }

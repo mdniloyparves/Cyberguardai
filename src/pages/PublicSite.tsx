@@ -60,6 +60,7 @@ import { WebGuardPlansGrid } from '../components/WebGuardPlansGrid';
 import { AttackSurfacePlansGrid } from '../components/AttackSurfacePlansGrid';
 import { BotBlockerPlansGrid } from '../components/BotBlockerPlansGrid';
 import { DarkWebPlansGrid } from '../components/DarkWebPlansGrid';
+import { CyberGuardCommercialPlayer } from '../components/CyberGuardCommercialPlayer';
 import { FaqSection } from '../components/FaqSection';
 import {
   AmbientGridBackdrop,
@@ -246,10 +247,10 @@ export function HomePage({
                   whileTap={{ scale: 0.98 }}
                   transition={{ duration: 0.16 }}
                   type="button"
-                  onClick={() => onNavigate('promo')}
-                  className="px-5 py-3 text-sm font-medium text-cyan-300 hover:text-white border border-cyan-500/50 hover:border-cyan-400 bg-cyan-950/30 rounded-md transition-colors cursor-pointer"
+                  onClick={() => onNavigate('commercial')}
+                  className="px-5 py-3 text-sm font-semibold text-[#070B14] bg-[#00F0FF] hover:bg-cyan-300 rounded-md shadow-[0_0_20px_rgba(0,240,255,0.4)] transition-colors cursor-pointer"
                 >
-                  Watch 30s Promo
+                  Watch 60s Commercial
                 </motion.button>
               </div>
             </motion.div>
@@ -259,18 +260,12 @@ export function HomePage({
               transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
               className="lg:col-span-6"
             >
-              <div className="relative h-full min-h-[300px] lg:min-h-[420px] rounded-lg overflow-hidden border border-[#1e304d]">
-                <ImageFrame
-                  src={HERO_IMG}
-                  alt="Enterprise cybersecurity operations center"
-                  className="w-full h-full"
+              <div className="relative h-full min-h-[340px] lg:min-h-[420px]">
+                <CyberGuardCommercialPlayer
+                  variant="embedded"
+                  onExpand={() => onNavigate('commercial')}
+                  onStartTrial={() => onNavigate('register')}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#050a14]/85 via-[#050a14]/15 to-transparent" />
-                <HeroForensicOverlay />
-                <div className="absolute bottom-5 left-6 right-6 text-xs text-slate-200 flex items-center justify-between gap-4">
-                  <span>Server-side verification &amp; encrypted audit storage</span>
-                  <span className="font-mono text-blue-300 whitespace-nowrap">SHA-256 · Zero-SSRF</span>
-                </div>
               </div>
             </motion.div>
           </div>
@@ -297,21 +292,27 @@ export function HomePage({
         </div>
       </section>
 
+      {/* Unified PromptGuard AI Purple Theme — All 10 Flagship SaaS Products */}
       {/* AgentShield AI Intro Section */}
       <section className="max-w-7xl mx-auto px-6 py-16 border-t border-[#16243d]">
-        <RevealBlock className="bg-[#0a1222] border border-cyan-500/30 rounded-xl p-8 lg:p-10 space-y-6">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-5">
-              <div className="flex items-start gap-3">
-                <Cpu className="w-6 h-6 text-cyan-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Cpu className="w-5 h-5" />
+                </div>
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-cyan-300 bg-cyan-500/10 border border-cyan-400/35 px-2.5 py-1 rounded shadow-[0_0_16px_rgba(6,182,212,0.28)] mb-2.5">
-                    AI Agent Firewall &amp; Runtime Governance
-                  </span>
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
+                    Flagship · AI Agent Firewall &amp; Runtime Governance
+                  </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     AgentShield AI
                   </h2>
-                  <p className="text-sm lg:text-base text-slate-300 mt-1.5 leading-relaxed max-w-xl">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
+                    Sandboxing &amp; permission control for autonomous AI agents.
+                  </p>
+                  <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed max-w-xl">
                     Provides step-by-step security, monitoring, and access control for AI agents.
                   </p>
                 </div>
@@ -324,9 +325,9 @@ export function HomePage({
                       ? onOpenAgentShieldDemo()
                       : onNavigate('agentshield-demo')
                   }
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md shadow-[0_0_22px_rgba(6,182,212,0.45)] hover:shadow-[0_0_28px_rgba(6,182,212,0.65)] transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <span>Try Live Demo</span>
+                  <span>Try Demo</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
@@ -334,18 +335,18 @@ export function HomePage({
                   onClick={() =>
                     onOpenAgentShield ? onOpenAgentShield('billing') : onNavigate('product')
                   }
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-cyan-300 hover:text-white border border-cyan-400/60 hover:border-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <span>View Plans &amp; Subscribe</span>
+                  <span>View Plans</span>
                 </button>
               </div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="bg-[#060c18] border border-cyan-500/25 rounded-lg overflow-hidden shadow-[0_0_28px_rgba(6,182,212,0.08)]">
-                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0a1628] border-b border-[#162946]">
+              <div className="bg-[#070812] border border-purple-500/25 rounded-lg overflow-hidden">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0f0c20] border-b border-purple-500/20">
                   <div className="flex items-center gap-2 min-w-0">
-                    <ShieldBan className="w-4 h-4 text-rose-400 shrink-0" />
+                    <ShieldBan className="w-4 h-4 text-purple-400 shrink-0" />
                     <span className="text-[11px] font-mono uppercase tracking-wider text-slate-200 truncate">
                       Live Guardrail Alert
                     </span>
@@ -356,7 +357,7 @@ export function HomePage({
                       onClick={() => setPreviewAlertType('tool_access')}
                       className={`px-2 py-0.5 text-[10px] font-mono rounded transition-colors cursor-pointer ${
                         previewAlertType === 'tool_access'
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+                          ? 'bg-purple-500/20 text-purple-300 border border-purple-400/40'
                           : 'text-slate-400 hover:text-slate-200 border border-transparent'
                       }`}
                     >
@@ -367,7 +368,7 @@ export function HomePage({
                       onClick={() => setPreviewAlertType('prompt_injection')}
                       className={`px-2 py-0.5 text-[10px] font-mono rounded transition-colors cursor-pointer ${
                         previewAlertType === 'prompt_injection'
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+                          ? 'bg-purple-500/20 text-purple-300 border border-purple-400/40'
                           : 'text-slate-400 hover:text-slate-200 border border-transparent'
                       }`}
                     >
@@ -378,7 +379,7 @@ export function HomePage({
 
                 <div className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/35">
+                    <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
                       Blocked · {activeAgentAlert.severity}
                     </span>
                     <span className="text-[11px] font-mono text-slate-400">
@@ -390,7 +391,7 @@ export function HomePage({
                     {activeAgentAlert.title.replace(/\s*\(Simulated\)$/, '')}
                   </p>
 
-                  <div className="bg-[#040914] border border-[#1a2c49] rounded p-3 font-mono text-[11px] leading-relaxed text-slate-300 space-y-1">
+                  <div className="bg-[#05060e] border border-purple-500/20 rounded p-3 font-mono text-[11px] leading-relaxed text-slate-300 space-y-1">
                     {previewAlertType === 'tool_access' ? (
                       <>
                         <p className="text-rose-300">
@@ -399,7 +400,7 @@ export function HomePage({
                         <p className="text-slate-400">
                           allowed: [read_invoice, flag_discrepancy]
                         </p>
-                        <p className="text-cyan-300">
+                        <p className="text-purple-300">
                           action: denied (least-privilege policy)
                         </p>
                       </>
@@ -411,7 +412,7 @@ export function HomePage({
                         <p className="text-slate-400">
                           rule: indirect-prompt-injection-guard
                         </p>
-                        <p className="text-cyan-300">
+                        <p className="text-purple-300">
                           action: sanitized &amp; escalated
                         </p>
                       </>
@@ -420,7 +421,7 @@ export function HomePage({
 
                   <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 pt-1">
                     <span>Simulated guardrail preview</span>
-                    <span className="text-cyan-400">
+                    <span className="text-purple-300">
                       {previewAlertType === 'tool_access' ? 'Policy · 12 ms' : 'Scanner · 18 ms'}
                     </span>
                   </div>
@@ -429,34 +430,26 @@ export function HomePage({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6 border-t border-[#16243d]">
-            <div className="space-y-1.5">
-              <p className="text-xs font-mono text-cyan-400">STEP 01</p>
-              <h3 className="text-sm font-semibold text-white">Discover &amp; Inventory</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Register each AI agent, environment, framework, and allowed tool list with
-                least-privilege permission scopes.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-xs font-mono text-cyan-400">STEP 02</p>
-              <h3 className="text-sm font-semibold text-white">Monitor &amp; Scan</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Screen prompts, tool calls, and outputs for prompt injection, unauthorized tool
-                access, and sensitive data leakage.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-xs font-mono text-cyan-400">STEP 03</p>
-              <h3 className="text-sm font-semibold text-white">Control &amp; Respond</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Enforce role and quota guardrails, triage high-risk alerts, and export timestamped
-                reports and audit logs.
-              </p>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
+            {[
+              { icon: Cpu, text: 'Register AI agents with least-privilege scopes' },
+              { icon: ShieldBan, text: 'Real-time prompt injection & tool call guardrails' },
+              { icon: AlertTriangle, text: 'Unauthorized action & secret leakage blocking' },
+              { icon: ShieldCheck, text: 'Timestamped alert triage & full audit logs' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-[#16243d]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-purple-500/15">
             <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
               Compatible With
             </span>
@@ -464,9 +457,9 @@ export function HomePage({
               {['LangChain', 'CrewAI', 'AutoGen', 'OpenAI', 'MCP'].map((framework) => (
                 <span
                   key={framework}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-200 bg-[#0d182b] border border-[#1f3352] hover:border-cyan-500/40 rounded transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-200 bg-white/5 border border-purple-500/20 hover:border-purple-400/40 rounded transition-colors"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" aria-hidden="true" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400" aria-hidden="true" />
                   {framework}
                 </span>
               ))}
@@ -477,19 +470,21 @@ export function HomePage({
 
       {/* Codit Audit Product Catalog Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-[#0a1222] border border-[#1a2b47] rounded-lg p-8 lg:p-10 space-y-6">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Code2 className="w-6 h-6 text-emerald-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Code2 className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-emerald-400 mb-1">
-                    {CODIT_AUDIT_META.category}
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
+                    Flagship · {CODIT_AUDIT_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {CODIT_AUDIT_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-slate-300 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {CODIT_AUDIT_META.tagline}
                   </p>
                 </div>
@@ -499,33 +494,27 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => setCoditDemoOpen(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>Try Live Demo</span>
+                <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => (onOpenCoditAudit ? onOpenCoditAudit() : onNavigate('product'))}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>View Plans &amp; Subscribe</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('product')}
-                className="px-5 py-2.5 text-sm font-medium text-slate-200 hover:text-white border border-[#243859] hover:border-blue-500/60 bg-[#502121] rounded-md transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Explore Product Suite
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#16243d]">
-            {CODIT_AUDIT_META.keyFeatures.map((feat) => (
-              <div key={feat} className="flex items-start gap-2 text-xs text-slate-300">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
+            {CODIT_AUDIT_META.keyFeatures.slice(0, 4).map((feat) => (
+              <div key={feat} className="flex items-center gap-3 text-xs text-slate-300">
+                <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
                 <span>{feat}</span>
               </div>
             ))}
@@ -540,19 +529,21 @@ export function HomePage({
 
       {/* CloudGuard AI Flagship Product Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-gradient-to-br from-[#0a1428]/95 via-[#0a1222]/95 to-[#081a2d]/95 border border-cyan-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Cloud className="w-6 h-6 text-cyan-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Cloud className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-cyan-400 mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {CLOUDGUARD_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {CLOUDGUARD_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {CLOUDGUARD_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -567,7 +558,7 @@ export function HomePage({
                 onClick={() =>
                   onOpenCloudGuardDemo ? onOpenCloudGuardDemo() : onNavigate('cloudguard-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#0e18d9] hover:bg-blue-600 text-white rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
@@ -575,14 +566,14 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => (onOpenCloudGuard ? onOpenCloudGuard() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 bg-[#4f1b1b] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#162846]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Cloud, text: 'Multi-cloud AWS, Azure & GCP coverage' },
               { icon: Server, text: 'Continuous asset & misconfiguration monitoring' },
@@ -591,8 +582,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -603,19 +596,21 @@ export function HomePage({
 
       {/* Vibe-Code Maintenance & Security Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-gradient-to-br from-[#071a18]/95 via-[#0a1222]/95 to-[#081a2d]/95 border border-emerald-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Wrench className="w-6 h-6 text-emerald-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Wrench className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-emerald-400 mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {VIBE_CODE_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {VIBE_CODE_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-emerald-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {VIBE_CODE_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -630,7 +625,7 @@ export function HomePage({
                 onClick={() =>
                   onOpenVibeCodeDemo ? onOpenVibeCodeDemo() : onNavigate('vibe-code-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#1239b7] hover:bg-blue-600 text-white rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
@@ -638,14 +633,14 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => (onOpenVibeCode ? onOpenVibeCode() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-emerald-200 hover:text-white border border-emerald-500/40 hover:border-emerald-400 bg-[#4d1b1b] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#16313a]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Code2, text: 'AI codebase scanner for secrets, SQLi, XSS & RLS' },
               { icon: Sparkles, text: '1-click side-by-side auto-patch diff viewer' },
@@ -654,8 +649,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -666,19 +663,21 @@ export function HomePage({
 
       {/* PhishGuard AI Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-gradient-to-br from-[#1b0d16]/95 via-[#0a1222]/95 to-[#091c2b]/95 border border-red-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <ShieldAlert className="w-6 h-6 text-red-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-red-400 mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {PHISHGUARD_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {PHISHGUARD_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-red-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {PHISHGUARD_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -693,7 +692,7 @@ export function HomePage({
                 onClick={() =>
                   onOpenPhishGuardDemo ? onOpenPhishGuardDemo() : onNavigate('phishguard-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
@@ -701,14 +700,14 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => (onOpenPhishGuard ? onOpenPhishGuard() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-red-200 hover:text-white border border-red-500/40 hover:border-red-400 bg-[#0f1a2e] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#2c1d2b]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Link2, text: 'VirusTotal & Safe Browsing malicious link verdicts' },
               { icon: MailWarning, text: 'AI email forensics with SPF, DKIM & DMARC checks' },
@@ -717,8 +716,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -729,19 +730,21 @@ export function HomePage({
 
       {/* PromptGuard AI Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-gradient-to-br from-[#1b0c22]/95 via-[#0a1024]/95 to-[#121138]/95 border border-violet-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <ShieldBan className="w-6 h-6 text-violet-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <ShieldBan className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-violet-400 mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {PROMPTGUARD_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {PROMPTGUARD_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-violet-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {PROMPTGUARD_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -756,7 +759,7 @@ export function HomePage({
                 onClick={() =>
                   onOpenPromptGuardDemo ? onOpenPromptGuardDemo() : onNavigate('promptguard-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
@@ -764,14 +767,14 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => (onOpenPromptGuard ? onOpenPromptGuard() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-violet-200 hover:text-white border border-violet-500/40 hover:border-violet-400 bg-[#111730] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#261d40]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: ShieldBan, text: 'Real-time prompt injection & DAN jailbreak blocking' },
               { icon: AlertTriangle, text: 'System prompt, API key & PII output redaction' },
@@ -780,8 +783,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -792,19 +797,21 @@ export function HomePage({
 
       {/* WebGuard AI Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-gradient-to-br from-[#07192d]/95 via-[#071022]/95 to-[#0b1f38]/95 border border-cyan-500/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Shield className="w-6 h-6 text-cyan-400 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Shield className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-cyan-400 mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {WEBGUARD_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {WEBGUARD_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {WEBGUARD_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -819,7 +826,7 @@ export function HomePage({
                 onClick={() =>
                   onOpenWebGuardDemo ? onOpenWebGuardDemo() : onNavigate('webguard-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
@@ -827,14 +834,14 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => (onOpenWebGuard ? onOpenWebGuard() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 bg-[#0a182d] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#153152]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Shield, text: 'OWASP Top 10 SQLi, XSS & path traversal WAF blocking' },
               { icon: AlertTriangle, text: 'Live HTTP request inspector with 403/200 verdicts' },
@@ -843,8 +850,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -855,19 +864,21 @@ export function HomePage({
 
       {/* AttackSurface AI Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-gradient-to-br from-[#06182c]/95 via-[#070f20]/95 to-[#0b233d]/95 border border-cyan-400/40 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Radar className="w-6 h-6 text-cyan-300 shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Radar className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-cyan-300 mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {ATTACK_SURFACE_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {ATTACK_SURFACE_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {ATTACK_SURFACE_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -884,9 +895,9 @@ export function HomePage({
                     ? onOpenAttackSurfaceDemo()
                     : onNavigate('attacksurface-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>Try Live Demo</span>
+                <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
@@ -894,14 +905,14 @@ export function HomePage({
                 onClick={() =>
                   onOpenAttackSurface ? onOpenAttackSurface() : onNavigate('product')
                 }
-                className="px-5 py-2.5 text-sm font-medium text-cyan-200 hover:text-white border border-cyan-500/40 hover:border-cyan-400 bg-[#0a182d] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-[#153152]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Radar, text: 'Automated subdomain, IP, bucket & SSL asset discovery' },
               { icon: Server, text: 'Open ports (22, 80, 443, 3389, 8080) & shadow IT checks' },
@@ -910,8 +921,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -922,19 +935,21 @@ export function HomePage({
 
       {/* BotBlocker AI Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-[#090D16] border border-[#06B6D4]/45 rounded-xl p-8 lg:p-10 space-y-6">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Bot className="w-6 h-6 text-[#06B6D4] shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Bot className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-[#06B6D4] mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {BOTBLOCKER_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
                     {BOTBLOCKER_META.name}
                   </h2>
-                  <p className="text-sm lg:text-base text-cyan-100/90 mt-1">
+                  <p className="text-sm lg:text-base text-purple-100/90 mt-1">
                     {BOTBLOCKER_META.tagline}
                   </p>
                   <p className="text-xs lg:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -951,22 +966,22 @@ export function HomePage({
                     ? onOpenBotBlockerDemo()
                     : onNavigate('botblocker-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#06B6D4] hover:bg-cyan-400 text-[#090D16] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>Try Live Demo</span>
+                <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => (onOpenBotBlocker ? onOpenBotBlocker() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-[#10B981] hover:text-emerald-200 border border-[#10B981]/40 hover:border-[#10B981] bg-[#111827] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Bot, text: 'Live traffic monitor: humans vs. malicious bots' },
               { icon: AlertTriangle, text: 'Real-time IP blocking table & threat scores' },
@@ -975,8 +990,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );
@@ -987,13 +1004,15 @@ export function HomePage({
 
       {/* DarkWeb Watchdog Flagship Showcase Section */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <RevealBlock className="bg-[#070B14] border border-[#8B5CF6]/45 rounded-xl p-8 lg:p-10 space-y-6">
+        <RevealBlock className="relative overflow-hidden bg-[#0a0b16]/95 bg-[radial-gradient(ellipse_at_top_left,rgba(168,85,247,0.16),transparent_55%)] border border-purple-500/25 rounded-xl p-8 lg:p-10 space-y-6 backdrop-blur-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-start gap-3">
-                <Eye className="w-6 h-6 text-[#8B5CF6] shrink-0 mt-1" />
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Eye className="w-5 h-5" />
+                </div>
                 <div>
-                  <p className="text-xs font-mono text-[#8B5CF6] mb-1 uppercase tracking-wider">
+                  <p className="text-xs font-mono text-purple-300 mb-1 uppercase tracking-wider">
                     Flagship · {DARKWEB_META.category}
                   </p>
                   <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-white">
@@ -1016,22 +1035,22 @@ export function HomePage({
                     ? onOpenDarkWebDemo()
                     : onNavigate('darkweb-demo')
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#8B5CF6] hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>Try Live Demo</span>
+                <span>Try Demo</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => (onOpenDarkWeb ? onOpenDarkWeb() : onNavigate('product'))}
-                className="px-5 py-2.5 text-sm font-medium text-[#06B6D4] hover:text-cyan-200 border border-[#06B6D4]/40 hover:border-[#06B6D4] bg-[#111827] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                View Plans
+                <span>View Plans</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-purple-500/15">
             {[
               { icon: Eye, text: 'Instant domain & email dark web breach scanner' },
               { icon: AlertTriangle, text: 'Masked password, API key & PII leak summaries' },
@@ -1040,8 +1059,10 @@ export function HomePage({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-start gap-2 text-xs text-slate-300">
-                  <Icon className="w-4 h-4 text-[#06B6D4] shrink-0 mt-0.5" />
+                <div key={item.text} className="flex items-center gap-3 text-xs text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <span>{item.text}</span>
                 </div>
               );

@@ -24,6 +24,7 @@ import { AssistantPage } from './pages/AssistantPage';
 import { AuthPage } from './pages/AuthPages';
 import { CloudGuardDemoPage } from './pages/CloudGuardDemoPage';
 import { CloudGuardPage } from './pages/CloudGuardPage';
+import { Commercial60sPage } from './pages/Commercial60sPage';
 import { CoditAuditPage } from './pages/CoditAuditPage';
 import { DashboardLayout, type DashboardRoute } from './pages/DashboardLayout';
 import { DashboardOverview } from './pages/DashboardOverview';
@@ -41,7 +42,6 @@ import {
   TermsOfServicePage,
 } from './pages/PublicSite';
 import { ProductPage } from './pages/ProductPage';
-import { PromoVideoPage } from './pages/PromoVideoPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ScanHistoryPage, type AssistantExplainPayload } from './pages/ScanHistoryPage';
 import { SecretAdminRoute } from './pages/SecretAdminRoute';
@@ -878,6 +878,7 @@ function AppRouter() {
             onOpenFullWorkspace={() => openAgentShield('overview')}
           />
         )}
+        {publicRoute === 'commercial' && <Commercial60sPage onNavigate={navigatePublic} />}
         {publicRoute === 'features' && <FeaturesPage onNavigate={navigatePublic} />}
         {publicRoute === 'pricing' && (
           <PricingPage
@@ -906,7 +907,6 @@ function AppRouter() {
         {publicRoute === 'contact' && <ContactPage />}
         {publicRoute === 'privacy' && <PrivacyPolicyPage />}
         {publicRoute === 'terms' && <TermsOfServicePage />}
-        {publicRoute === 'promo' && <PromoVideoPage onNavigate={navigatePublic} />}
         {(publicRoute === 'login' ||
           publicRoute === 'register' ||
           publicRoute === 'reset-password') && (

@@ -17,7 +17,6 @@ export type PublicRoute =
   | 'login'
   | 'register'
   | 'reset-password'
-  | 'promo'
   | 'cloudguard-demo'
   | 'vibe-code-demo'
   | 'phishguard-demo'
@@ -26,7 +25,8 @@ export type PublicRoute =
   | 'attacksurface-demo'
   | 'botblocker-demo'
   | 'darkweb-demo'
-  | 'agentshield-demo';
+  | 'agentshield-demo'
+  | 'commercial';
 
 interface PublicLayoutProps {
   currentRoute: PublicRoute;

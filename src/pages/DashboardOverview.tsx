@@ -245,7 +245,7 @@ export function DashboardOverview({ onNavigate }: { onNavigate: (route: Dashboar
         </div>
       </div>
 
-      {/* Global Threat Intelligence Map (Simulated Telemetry) */}
+      {/* Live Global Cyber Threat Vector Map (D3) */}
       <GlobalThreatMap onNavigate={onNavigate} />
 
       {/* Charts + Quota */}
